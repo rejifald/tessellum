@@ -507,9 +507,14 @@ Four clauses keep database-backed config from mutating into a remote-config SDK:
 The clock is a seam, so staleness tests need no timers:
 
 ```ts
-import { manualClock } from "tessellum/testing";
+import { provider } from "tessellum";
+import { bind } from "tessellum/async";
+import { fakeProvider, manualClock } from "tessellum/testing";
 
-const cfg = bind({ rateLimit: provider(rateLimit, fakeProvider) }, { maxStalenessMs: 5_000, clock });
+const clock = manualClock(0); // t = 0 ms
+const store = fakeProvider({ reads: { "api.rateLimit": { raw: "100" } } });
+
+const cfg = bind({ rateLimit: provider(rateLimit, store) }, { maxStalenessMs: 5_000, clock });
 await cfg.ready();
 
 clock.advance(5_001);
