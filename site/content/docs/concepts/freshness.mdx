@@ -31,7 +31,7 @@ This is a stance, not a limitation: **if it can change while the process runs, i
 So `freshness: "live"` on an env source emits a dev-mode warning and behaves as a snapshot. Live is only meaningful for sources that can actually be re-read:
 
 - **Files.** Kubernetes ConfigMaps mounted as volumes update in place — kubelet swaps a `..data` symlink atomically, so a re-read sees the new content. (Caveat: `subPath` mounts never update. If your mount uses `subPath`, live reads will faithfully re-read a file that never changes.)
-- **Providers** (SSM, Vault-shaped functions) — re-resolved on demand via `refresh()`.
+- **Providers** (SSM, Vault-shaped functions) — an expired key is re-read at the next read or pin; `refresh()` re-resolves on demand.
 
 ## Declaring a live tessera
 
@@ -242,7 +242,7 @@ Rebuild-on-epoch is the whole pattern: pools, agents, and SDK clients get recrea
 
 ## refresh(): a new pinned snapshot on demand
 
-Files re-read themselves on poll; providers don't. `refresh(live)` re-resolves the binding's sources and returns a **new pinned Snapshot**:
+Files and providers alike are re-read when a read or a pin finds the value past `maxStalenessMs`. To force a new generation before that, `refresh(live)` re-resolves the binding's sources and returns a **new pinned Snapshot**:
 
 ```ts
 import { refresh } from "tessellum";
@@ -282,6 +282,6 @@ export default {
 | `env` on Node | No — physics | OS env of a running process never changes; k8s env edits restart the pod. Dev warning, snapshot semantics. |
 | `env` on Workers | No — platform | Env bag is fixed per deployment. Dev warning, snapshot semantics. |
 | `file` | Yes — poll-on-read | k8s ConfigMap volume mounts update via `..data` symlink swap; `subPath` mounts never update. |
-| `provider` | Yes — on demand | Re-resolved by `refresh(live)`; core adds single-flight and all-or-nothing. |
+| `provider` | Yes — poll-on-read | Expired keys are re-read at the next read or pin; `refresh(live)` re-resolves on demand; core adds single-flight and all-or-nothing. |
 
 If nothing on this page applied to your value, that's the healthy case: leave `freshness` at its default, bind once, and let the `Snapshot` be boring.
