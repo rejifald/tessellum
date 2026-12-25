@@ -61,6 +61,9 @@ The identity contract on the rest of this site includes `default` — presence a
 The lean is A: a loud error beats a silent wrong value. The escape hatch already exists and is cheap:
 
 ```ts
+import { tessera } from "tessellum";
+import { z } from "zod";
+
 // @acme/mailer v1.4.0
 const retries = tessera({
   key: "MAILER_RETRIES",
@@ -113,6 +116,7 @@ The argument for shipping is that the file source is what makes `freshness: "liv
 ```ts
 import { tessera } from "tessellum";
 import { bind } from "tessellum/node";
+import { z } from "zod";
 
 const rateLimit = tessera({
   key: "RATE_LIMIT",
@@ -151,7 +155,7 @@ For servers the tension is structural. Validators are BYO Standard Schema object
 ```ts
 // Tier 2: the library is a real dependency here, and that is the point —
 // secrets validate at runtime, where the value actually lives
-import { bind } from "tessellum";
+import { bind } from "tessellum/node";
 import { serverTesserae } from "./config/tesserae";
 
 const cfg = bind(serverTesserae);
@@ -190,7 +194,7 @@ Not in v1. Expired reads block on a per-key single-flight re-read, so `maxStalen
 stays an honest hard bound — serve-stale-while-revalidating would make the name a lie.
 If demand materializes it arrives as a loudly-named opt-in, never a silent default.
 Related deferral: `cfg.update(tessera, fn, { retries })` read-modify-write sugar — it is a
-five-line userland loop over `get`/`set`/`WriteConflictError`; core adds it only if
+five-line userland loop over `unwrap`/`set`/`WriteConflictError`; core adds it only if
 demand proves out.
 
 **Separately settled — cross-key coherence within an async `snapshot()`** (a different
@@ -224,7 +228,8 @@ post-state report mode observes is always exactly one transaction, never a smear
 
 ## 8. Secrets in `.values`
 
-The `.values` view ships with **raw values plus a hardened bag** (null prototype,
+The `.values` view ships with **unwrapped values** (a secret is its `Secret<T>`, per
+[ADR 0002](https://github.com/rejifald/tessellum/blob/main/docs/adr/0002-secret-value-representation.md)) **plus a hardened bag** (null prototype,
 redacting `toJSON`, redacting Node inspect hook — so `JSON.stringify` and `console.log`
 never dump secrets; spread is the documented residual, equivalent to calling `unwrap()` on
 every tessera). Two alternatives were considered and are recorded as revisitable:
@@ -255,7 +260,8 @@ Related settled points: mapping *functions* are dropped from the public source-t
 - **Env-varying public values for build-once-promote-many SPAs** — resolved in **[ADR 0008](https://github.com/rejifald/tessellum/blob/main/docs/adr/0008-env-varying-public-values.md)** (§2): **re-bake per environment is the default**; the blessed escape is a **synchronously-injected public document** (the deploy injects a per-environment JSON blob into the page before boot; the app reads it synchronously and binds it through the core entry as a `literal()` — so the production browser bundle needs **no `tessellum/async` and no Node import**). A **fetch** fallback exists for pure-static hosting, and it is the only path that needs the async door in the browser. Values still validate; a secret can't ride the document (`SecretLiteralError` on the sync path, `ExposureError` on the fetch path); the document is an untrusted input boundary revalidated on read; and these values are never baked, so they carry no baked handle and can never raise `StaleBakeError`. Bake emits a JSON Schema for the document. It stays a userland recipe — no core browser source in v0.1 — and **P13 was narrowed** to "bake is the only channel that *inlines* client config." Resolves [#28](https://github.com/rejifald/tessellum/issues/28).
 - **Attestation strictness for rewired deployments** — resolved in **[ADR 0009](https://github.com/rejifald/tessellum/blob/main/docs/adr/0009-attestation-strictness.md)** (§9): the lockfile wiring-digest check is **mandatory and always on for client-covered targets** (not disableable; keyed off bake coverage, never `NODE_ENV`), and **opt-in for server targets** via `bind(entries, { attest: true })` with a dev-mode warning when a bake-covered server omits it. Honest cost: manifest-invisible wiring on a server is possible by default, so `bake --check` in CI is the primary control. Resolves [#29](https://github.com/rejifald/tessellum/issues/29).
 - **Server bake-target semantics** — resolved in **[ADR 0010](https://github.com/rejifald/tessellum/blob/main/docs/adr/0010-server-bake-target-semantics.md)** (§4): the two-tier story is settled (build-constant → bake; runtime-varying → runtime bind), and the optional server wiring module performs **presence-only** checks at boot — schema-free, importing nothing, dynamic computed access, one aggregated error naming every missing key. Presence is not validity; serialized validators and embedded DSLs stay permanently off the table. Resolves [#30](https://github.com/rejifald/tessellum/issues/30).
-- **Ship the Node file source in v0.1** — resolved in **[ADR 0011](https://github.com/rejifald/tessellum/blob/main/docs/adr/0011-ship-node-file-source.md)** (§3): **yes**. It is what makes `freshness: "live"` runnable on Node (env vars can't change in a live process), so without it `LiveBinding` / `epoch()` / `refresh()` / `keepLastGood` are paper and the §12 proof-gate demo can't be built. Sync reads (→ `LiveBinding`), poll-on-read throttled by `maxStalenessMs` (no watchers), one coherent pass per file (a multi-key file never tears — structurally, no `coherent([...])` needed), deterministic in tests via the injectable `clock`. Kubernetes ConfigMaps update via the `..data` symlink swap — but **`subPath` mounts never update** (documented footgun). Accepted cost: the FS test surface. **[ADR 0007](https://github.com/rejifald/tessellum/blob/main/docs/adr/0007-cross-install-identity-and-library-consumption.md)**: the `Scope`/`ConfigOf` brand is **structural** (a well-known string key), never a `unique symbol` — a `tsc` spike proved a nominal brand *loses* identity across duplicate installs while a structural one survives and still blocks `Snapshot → Scope` (P12); it is also what lets ADR 0003's baked shim carry the brand while importing nothing. Library authors declare tessellum a `peerDependency` (dedup + no second bundled copy), but content-addressed identity + revalidate-on-fallback is the load-bearing floor, not the peer-dep (P17). A documented escape — a plain-object accessor plus an optional `…/tessellum` adapter entry — lets libraries serve consumers who don't use tessellum; public values cross bare, secret values cross as `Secret<T>` (ADR 0002; assignable to `T`, so the adapter passes `unwrap()` through with no `.reveal()` and the Proxy guards ride along). Resolves [#31](https://github.com/rejifald/tessellum/issues/31).
+- **Ship the Node file source in v0.1** — resolved in **[ADR 0011](https://github.com/rejifald/tessellum/blob/main/docs/adr/0011-ship-node-file-source.md)** (§3): **yes**. It is what makes `freshness: "live"` runnable on Node (env vars can't change in a live process), so without it `LiveBinding` / `epoch()` / `refresh()` / `keepLastGood` are paper and the §12 proof-gate demo can't be built. Sync reads (→ `LiveBinding`), poll-on-read throttled by `maxStalenessMs` (no watchers), one coherent pass per file (a multi-key file never tears — structurally, no `coherent([...])` needed), deterministic in tests via the injectable `clock`. Kubernetes ConfigMaps update via the `..data` symlink swap — but **`subPath` mounts never update** (documented footgun). Accepted cost: the FS test surface.
+- **Cross-install branded-type identity & library consumption** — resolved in **[ADR 0007](https://github.com/rejifald/tessellum/blob/main/docs/adr/0007-cross-install-identity-and-library-consumption.md)**: the `Scope`/`ConfigOf` brand is **structural** (a well-known string key), never a `unique symbol` — a `tsc` spike proved a nominal brand *loses* identity across duplicate installs while a structural one survives and still blocks `Snapshot → Scope` (P12); it is also what lets ADR 0003's baked shim carry the brand while importing nothing. Library authors declare tessellum a `peerDependency` (dedup + no second bundled copy), but content-addressed identity + revalidate-on-fallback is the load-bearing floor, not the peer-dep (P17). A documented escape — a plain-object accessor plus an optional `…/tessellum` adapter entry — lets libraries serve consumers who don't use tessellum; public values cross bare, secret values cross as `Secret<T>` (ADR 0002; assignable to `T`, so the adapter passes `unwrap()` through with no `.reveal()` and the Proxy guards ride along). Resolves [#31](https://github.com/rejifald/tessellum/issues/31).
 - **Tessera inheritance & derivation** — resolved in **[ADR 0001](https://github.com/rejifald/tessellum/blob/main/docs/adr/0001-tessera-inheritance.md)**: a declared, identity-bearing `inherit(target, base, ops?)` relation (not a source ref, not deployment wiring); data-only transforms (never a function); layered validation (the base's own declaration, then the target's); loud-by-default with a bind-site `useDefault` opt-in; single-base and transitive, multiple inheritance deferred. The ADR is the full record — this registry only points to it. Deferred spin-off: a `latch` freshness mode ([#14](https://github.com/rejifald/tessellum/issues/14)).
 - **Live-invalid default** — resolved by author decision: **current truth wins** (poisoned
   slots, `InvalidLiveValueError`, `safe`), with `keepLastGood(tessera, { maxCoastMs })` as
@@ -272,8 +278,8 @@ Related settled points: mapping *functions* are dropped from the public source-t
   artifact is a **committed lockfile** (`config.manifest.lock.json`) with per-entry
   provenance, gated by `bake --check` in a zero-credential CI job. See
   [Bake](/docs/bake/overview).
-- **Call shapes** — resolved: `bind()` accepts single/array/record entries and a single
-  source without array wrapping; the snapshot mirrors the input shape via `.value` /
+- **Call shapes** — resolved: `bind()` accepts single/array/record entries;
+  the snapshot mirrors the input shape via `.value` /
   `.values` (a real frozen tuple for arrays — snapshots are deliberately *not* iterable,
   because positional iterable types are a lie in TypeScript). See
   [Binding](/docs/concepts/binding).

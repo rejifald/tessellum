@@ -52,13 +52,13 @@ interface TesseraConfig {
   sources?: SourceRef[];                // ordered precedence        (identity)
                                         //   default: [{ env: key }]
   default?: Json;                       // JSON only                 (identity)
-  freshness?: "snapshot" | "live";      // DEFAULT "snapshot"
+  freshness?: "snapshot" | "live";      // DEFAULT "snapshot"        (identity)
   version?: string;                     // schema-identity discriminator
 }
 
 function tessera(config: TesseraConfig): Tessera<T>;
 // T inferred from the schema's OUTPUT: z.coerce.number() -> Tessera<number>.
-// No schema -> Tessera<string>.
+// No schema -> Tessera<string>. Secret exposure (the default) brands T: Tessera<Secret<string>>.
 ```
 
 Construction is **inert**: zero I/O, zero validation, zero registration, zero caching. The
@@ -75,11 +75,11 @@ function defineTesserae<T extends readonly Tessera[]>(tesserae: T): T;
 
 ```ts
 // One generic signature per door (TS >= 5.0 `const` type parameters — the floor).
-// Entries: a single tessera/variants group, an array, or a record. Sources: one or many.
+// Entries: a single tessera/variants group, an array, or a record.
 // The snapshot mirrors the input shape:
-//   bind(dbUrl, src).value                 : string
-//   bind([dbUrl, poolSize], src).values    : readonly [string, number]  (real frozen tuple)
-//   bind({ db: dbUrl }, src).values.db     : string  (record under YOUR names;
+//   bind(dbUrl).value                 : Secret<string>  (dbUrl is secret, poolSize public)
+//   bind([dbUrl, poolSize]).values    : readonly [Secret<string>, number]  (real frozen tuple)
+//   bind({ db: dbUrl }).values.db     : Secret<string>  (record under YOUR names;
 //                                            variants entries yield the match() union)
 // Snapshots are deliberately NOT iterable (positional iterable types are a lie in TS).
 // .value/.values are ABSENT on LiveBinding/AsyncBinding (freshness is a type parameter;
@@ -133,11 +133,17 @@ interface BindOptions {
                                  //   attempt ≤ readTimeoutMs, then fail-fast; 0 = die on first strike
   onInvalid?: (tessera: Tessera, raw: string, issues: Issue[]) => void; // once per (tessera, distinct raw); secrets get { rawDigest, length }
   onSourceError?: (tessera: Tessera, cause: unknown) => void;           // never routed through onInvalid
-  invalid?: KeepLastGood[];      // keepLastGood(tessera, { maxCoastMs }) — maxCoastMs required
+  invalid?: (KeepLastGood | UseDefault)[];
+                                 // keepLastGood(tessera, { maxCoastMs }) — maxCoastMs required;
+                                 //   useDefault(tessera) — coast to its validated default (ADR 0001)
   unify?: { accept: Tessera; aliases: string[] }[];                  // identity alias table (see Identity)
   clock?: Clock;                 // time source for maxStalenessMs, coast budgets, and poll throttles;
                                  //   manualClock (testing kit) advances it by hand — no real waiting.
                                  //   A bind-site policy option, never a descriptor field → NOT in identity.
+  coherent?: readonly (readonly Tessera[])[];
+                                 // coherence groups: each is pinned and re-read as ONE cut when any
+                                 //   member expires. A group must resolve to a single provider, else
+                                 //   CoherenceGroupSourceError. Bind-site, NOT in identity (ADR 0004).
   attest?: boolean;              // verify the committed lockfile's wiring digest against this root's
                                  //   effective wiring; divergence → WiringSkewError. Default false.
                                  //   SERVER targets only: on CLIENT-covered targets the check is
@@ -196,7 +202,8 @@ interface LiveBinding {
                                 // re-validates ONLY when the raw value changed
   safe<T>(k: Tessera<T>): { ok: true; value: T } | { ok: false; error: ConfigReadError };
   snapshot(): Snapshot;         // THE per-request pin; single coherent pass per source
-  epoch(k: Tessera): number;       // monotonic; bumps when an accepted value changes
+  epoch(k: Tessera): number;       // monotonic; bumps when an accepted value changes AND on the
+                                // transition to invalid (single clock)
   health(): HealthReport;       // per-tessera staleness / last validation error
   pick(tesserae): Scope;           // pick() pins — a Scope is always a consistent cut
 }
@@ -230,7 +237,7 @@ function variants<D extends Tessera<string>, B>(on: D, branches: B): Variants<D,
 // and validates ONLY the active branch. Branches may reuse the same env key with
 // different schema/default — sibling branches never co-bind.
 snapshot.match(email)
-// → { type: "console", values: {} } | { type: "smtp", values: { host: string; … } } | …
+// → { type: "console", values: {} } | { type: "smtp", values: { host: Secret<string>; … } } | …
 // match() exists on Snapshot and eager bindings only — pin LiveBinding/AsyncBinding first.
 
 function when(cond: { tessera: Tessera; is: "set" | { equals: Json } | { in: Json[] } },
@@ -253,6 +260,24 @@ tagged JSON (`relv1|` content-addressed); nesting is rejected in v1
 (`VariantsNestingError`). A variants group is client-**ineligible** in v1
 (`VariantsInClientTargetError`). Full semantics: [Conditional config](/docs/concepts/conditional).
 
+## Inheritance — `inherit()`
+
+```ts
+inherit(target, base)           // target falls back to base's fully resolved value
+inherit(target, base, ops)      // …adapted by data-only ops, never a function:
+                                //   replace | template | prepend | append | multiply | add
+bind([inherit(authLogLevel, logLevel)]);   // binds as the target's ONE entry
+```
+
+A declared, identity-bearing relation (`relv1|`, like `variants()`), single-base and
+transitive. Resolution order is the target's own sources, then the base through its own
+declaration, then the target's `default`. The base's schema validates first, the ops adapt,
+and the target's schema validates last; a directly set value skips the ops. An inherited
+value the target rejects is loud (it joins `MissingConfigError`) unless the bind site opts
+in with `{ invalid: [useDefault(target)] }`. Guardrails: `InheritanceExposureError` (public
+from secret), `InheritanceCycleError`, `InheritanceFreshnessError` (snapshot from live).
+Full contract: [ADR 0001](https://github.com/rejifald/tessellum/blob/main/docs/adr/0001-tessera-inheritance.md).
+
 ## Async bindings and writes — `tessellum/async`
 
 ```ts
@@ -266,7 +291,8 @@ type ReadSlot =
 interface AsyncProvider {
   id: string;                 // stable identity — recorded in the lockfile (anonymous impls error on bake-covered targets)
   color: "async";             // declared, never guessed — untyped color is a compile error
-  limits?: { maxReadBatch?: number; maxWriteBatch?: number };
+  class?: "config";           // the default; class: "secret" is SecretProvider, below
+  limits?: { maxReadBatch?: number; maxWriteBatch?: number; maxConcurrentBatches?: number };
   read(keys: readonly string[]): Promise<readonly ReadSlot[]>;
   // BATCH-ONLY, input-aligned: result[i] answers keys[i]; length mismatch = ProviderContractError.
   write?(entries: ReadonlyArray<{ key: string; raw: Json; ifVersion?: string }>):
@@ -276,6 +302,7 @@ interface AsyncProvider {
     strongRead?: boolean; echoWrite?: boolean; normalizes?: boolean;
     atomicWrites?: boolean;      // batch write = one transaction, all-or-nothing incl. CAS abort
     consistentReads?: boolean;   // one read() within maxReadBatch = one consistent cut
+    holdsSecrets?: boolean;      // this general store legitimately holds secrets — full secret obligations apply
   };
 }
 // Core guarantees: unique keys, never-empty batches, chunking is CORE's job (provider-
@@ -445,11 +472,14 @@ Per target:
 
 - **client** → `config.baked.ts`: public literal values plus an inlined ~30-line snapshot
   shim that imports nothing at runtime (zero runtime dependency), carries the `Scope`
-  brand and per-tessera identity hashes, and throws `StaleBakeError` on bake/runtime skew.
+  brand and per-tessera identity hashes, and in development builds throws `StaleBakeError` on
+  bake/runtime skew. In production there is no such runtime check: `bake --check` in CI is the
+  guarantee (ADR 0003).
   A secret tessera in `targets.client` fails the bake.
 - **server** (optional wiring) → dynamic computed env access (`process.env[keys[i]]`),
   never static `process.env.KEY` (bundler `define` folds static member expressions into
-  literal secrets), and never values.
+  literal secrets), and never values. At boot it checks **presence only** — one aggregated
+  error naming every missing key — and it imports nothing (ADR 0010).
 
 Bake **never resolves secret values** — public values and secret key *names* only.
 Secrets validate at runtime, where the value actually lives. See
@@ -464,12 +494,15 @@ Live: `InvalidLiveValueError` · `SourceUnavailableError` · `CoastBudgetExceede
 Variants: `InactiveVariantError` (subclass of `UnboundTesseraError`) ·
 `MissingDiscriminantError` · `LiveDiscriminantError` · `AmbiguousTesseraMembershipError` ·
 `VariantsNestingError` · `RuleViolationError` · `VariantsInClientTargetError`.
+Bake: `SecretNameInClientTargetError`.
 Writes: `WriteConflictError` · `NotWritableError` · `WriteFailedError` ·
 `WriteMangledError` · `VerifyCapabilityError` · `ProviderContractError` ·
 `AtomicBatchTooLargeError`.
+Coherence: `CoherenceGroupSourceError` (bind) · `CoherenceError` (pin).
 Shapes & wiring: `LivenessViolationError` · `ReservedKeyError` · `UnknownWiringError` ·
 `WiringCollisionError` · `WiringExposureError` · `WiringSkewError` ·
 `DuplicateWiringError` · `NoWiringError`.
+Inheritance: `InheritanceExposureError` · `InheritanceCycleError` · `InheritanceFreshnessError`.
 Secret plane: `SecretLiteralError` · `ExposureMigrationError` · `DescriptorError`.
 Every error names the tessera key, the layer, and a next step. For secret tesserae, BYO
 validator text is untrusted (validators echo received values): reports carry issue counts

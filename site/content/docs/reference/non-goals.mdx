@@ -113,6 +113,8 @@ structuredClone(cfg.unwrap(apiKey)); // throws — serialization guard, no box r
 **Rotation cannot be sync-read-safe.** A token that expires mid-process would force `unwrap()` to block, go async, or hand out a stale credential — each of which breaks the contract that all reads are sync once a snapshot is pinned. A credential that rotates every 15 minutes fails the litmus: it is state. Fetch it with your vault's SDK. For config that legitimately re-resolves, rotation is spelled honestly as a deliberate act:
 
 ```ts
+import { refresh } from "tessellum";
+
 // Re-resolve at a moment you choose — not on a timer core hides from you:
 const next = await refresh(live); // new pinned Snapshot; all-or-nothing on partial failure
 ```
@@ -166,7 +168,7 @@ export default {
 
 ## Derived-tessera expression language
 
-No `derive()` tessera, no expression strings in descriptors. Derivation is code, and a derivation DSL re-implements your language badly. It would also break the contract-not-dependency gate: descriptors round-trip as JSON, and closures do not serialize — while expression *strings* would be an eval surface. Compute derived values in the host language:
+No `derive()` tessera, no expression strings in descriptors. Derivation is code, and a derivation DSL re-implements your language badly. It would also break the contract-not-dependency gate: descriptors round-trip as JSON, and closures do not serialize — while expression *strings* would be an eval surface. The one declared form, `inherit(target, base, ops?)`, is not a language: it adapts an inherited value with a small fixed set of data-only ops ([ADR 0001](https://github.com/rejifald/tessellum/blob/main/docs/adr/0001-tessera-inheritance.md)). Compute any other derived values in the host language:
 
 ```ts
 const cfg = bind([dbHost, dbPort]);

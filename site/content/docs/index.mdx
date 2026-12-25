@@ -95,7 +95,7 @@ import { config } from "./config.baked";
    the set each entrypoint binds — fail-fast at boot without the monolith.
 2. **Secrets are first-class and fail-closed.** `exposure` defaults to `secret`; the
    browser entry ships no secret-capable sources (a structural guarantee, not a policy
-   check); [bake](/docs/bake/overview) is the only client delivery channel and its
+   check); [bake](/docs/bake/overview) is the only channel that inlines client config, and its
    [leak scan](/docs/bake/leak-scan) checks everything the build emits. Every guarantee
    states its boundary — see the [secrets model](/docs/concepts/secrets).
 3. **Testing without global state.** No ambient binding exists, so parallel tests cannot
@@ -115,8 +115,7 @@ has zero runtime dependencies of its own.
 - [Node server](/docs/guides/node-server) / [Workers](/docs/guides/cloudflare-workers) /
   [Browser](/docs/guides/browser) / [Testing](/docs/guides/testing) /
   [Database-backed config](/docs/guides/database-config) — end-to-end walkthroughs.
-- [Open decisions](/docs/reference/decisions) — what is deliberately not settled yet,
-  including naming.
+- [Open decisions](/docs/reference/decisions) — what is deliberately not settled yet.
 
 ## Relationship to StitchAPI
 

@@ -49,7 +49,7 @@ it("reads typed values from a literal snapshot", () => {
     poolSize: literal(poolSize, 2),
   });
 
-  expect(cfg.unwrap(dbUrl)).toBe("postgres://127.0.0.1:5432/app_test");
+  expect(cfg.unwrap(dbUrl).reveal()).toBe("postgres://127.0.0.1:5432/app_test");
   expect(cfg.unwrap(poolSize)).toBe(2); // typed number, inferred from the schema
 });
 ```
@@ -247,7 +247,7 @@ There is deliberately no watch or subscribe API — code that must react to chan
 Invalid content after boot poisons the tessera — current truth wins, and the epoch bumps on the *transition* so consumers can observe it with `safe`:
 
 ```ts
-import { InvalidLiveValueError, keepLastGood } from "tessellum";
+import { CoastBudgetExceededError, InvalidLiveValueError, keepLastGood } from "tessellum";
 import { manualClock } from "tessellum/testing";
 
 it("poisons the tessera when the file goes bad", async () => {
@@ -283,7 +283,7 @@ it("keepLastGood coasts, then expires at maxCoastMs — clock advanced by hand, 
   expect(live.health()[upstreamUrl.key].status).toBe("coasting");
 
   clock.advance(30_001); // now past maxCoastMs — the budget is spent
-  expect(() => live.unwrap(upstreamUrl)).toThrow(InvalidLiveValueError); // current truth wins again
+  expect(() => live.unwrap(upstreamUrl)).toThrow(CoastBudgetExceededError); // no unbounded coasting
 });
 ```
 

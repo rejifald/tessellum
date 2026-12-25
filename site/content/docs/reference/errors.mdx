@@ -23,7 +23,7 @@ Eleven named errors are detailed on this page; the variants and write errors get
 | `SourceUnavailableError` | live read | the source is unreachable and the staleness budget is spent |
 | `CoastBudgetExceededError` | live read | a `keepLastGood` tessera coasted past its `maxCoastMs` |
 | `NoValidValueError` | live read | the tessera has never produced a valid value in this process |
-| `StaleBakeError` | baked client read | the baked identity hash no longer matches the imported descriptor |
+| `StaleBakeError` | baked client read, development builds only | the baked identity hash no longer matches the current descriptor (in production, `bake --check` in CI is the guarantee) |
 
 Reads also have a non-throwing door: `safe(tessera)` returns `{ ok: true, value }` or `{ ok: false, error }` instead of throwing (on a live binding it is the first thing epoch-consumer code should use), `live.health()` reports per-tessera status and timestamps, and `cfg.explain(tessera)` shows provenance. Use those for probes and diagnostics; the errors below are for code paths that must not proceed.
 
@@ -113,7 +113,7 @@ The message names the key, states the bound set it searched, and points at the c
 
 ## DescriptorMismatchError
 
-**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
+**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, `freshness`, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
 
 The error carries both canonical descriptors, a field-level diff of the identity subset, and a paste-able resolution:
 
@@ -336,4 +336,4 @@ And the call-shape / wiring family (details on the [Binding](/docs/concepts/bind
 
 ## Summary
 
-Bind-time errors (`MissingConfigError`, `AsyncValidatorInSyncBindingError`) fail the boot, loudly and completely. Read-time errors (`UnboundTesseraError`, `DescriptorMismatchError`, `NotInScopeError`, `AsyncValidatorInSyncBindingError`) refuse to guess — no fallback, no ambient lookup, ever. Boundary errors (`ExposureError`, `StaleBakeError`) are the runtime halves of guarantees that bake starts at build time. Live errors (`InvalidLiveValueError`, `SourceUnavailableError`, `CoastBudgetExceededError`, `NoValidValueError`) keep current truth honest: invalid throws exactly where the tessera is used, unavailable serves only inside a declared staleness budget and blocks only inside a `readTimeoutMs` wait deadline (bounded retry then fail-fast at boot), coasting itself has a signed budget, and never-valid is named for what it is. The variants, write, and coherence errors (`CoherenceGroupSourceError` at bind, `CoherenceError` at the pin) extend the same contract to conditional config, writable sources, and cross-key generation coherence. In every case: the key, the layer, the next step — in the first line.
+Bind-time errors (`MissingConfigError`, `AsyncValidatorInSyncBindingError`) fail the boot, loudly and completely. Read-time errors (`UnboundTesseraError`, `DescriptorMismatchError`, `NotInScopeError`, `AsyncValidatorInSyncBindingError`) refuse to guess — no fallback, no ambient lookup, ever. Boundary errors (`ExposureError`, `StaleBakeError`) are the runtime halves of guarantees that bake starts at build time — `StaleBakeError` in development builds only; in production, `bake --check` carries that guarantee alone. Live errors (`InvalidLiveValueError`, `SourceUnavailableError`, `CoastBudgetExceededError`, `NoValidValueError`) keep current truth honest: invalid throws exactly where the tessera is used, unavailable serves only inside a declared staleness budget and blocks only inside a `readTimeoutMs` wait deadline (bounded retry then fail-fast at boot), coasting itself has a signed budget, and never-valid is named for what it is. The variants, write, and coherence errors (`CoherenceGroupSourceError` at bind, `CoherenceError` at the pin) extend the same contract to conditional config, writable sources, and cross-key generation coherence. In every case: the key, the layer, the next step — in the first line.
