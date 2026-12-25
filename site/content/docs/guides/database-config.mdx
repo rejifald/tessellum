@@ -225,6 +225,7 @@ Three rules make `set()` predictable.
 **It takes the schema's input type — the raw — not the parsed output.** Standard Schema has no inverse: given `z.string().transform((s) => s.split(","))`, no library can turn the array back into the string — the transform only runs forward. So the caller owns the raw representation, and core never serializes or inverts:
 
 ```ts
+const snap = await cfg.snapshot();
 snap.unwrap(corsOrigins);
 // ["https://app.example.com"]  ← parsed output
 
@@ -381,6 +382,8 @@ The loop makes progress because of one rule: a `WriteConflictError` **marks the 
 An admin panel's Save button rarely writes one tessera. `setMany()` validates the **post-state as a whole** — every schema, variant completeness, cross-tessera rules — before a single byte reaches the provider. A plain `set()` validates against its own tessera's schema only; that is the documented difference.
 
 ```ts
+const { version: rlVersion } = (await cfg.snapshot()).explain(rateLimit);
+
 await cfg.setMany([
   { tessera: rateLimit, raw: "200", ifVersion: rlVersion },
   { tessera: corsOrigins, raw: "https://app.example.com,https://admin.example.com" },
