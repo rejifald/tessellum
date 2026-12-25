@@ -75,8 +75,9 @@ cfg.unwrap(dbUrl);
 
 ```ts
 // Tests — literal values, zero process.env mutation
-import { bind, literal } from "tessellum";
-const cfg = bind({ db: literal(dbUrl, "postgres://localhost:5432/test") });
+import { bind } from "tessellum";
+import { secretLiteral } from "tessellum/testing"; // literal() on a secret is SecretLiteralError
+const cfg = bind({ db: secretLiteral(dbUrl, "postgres://localhost:5432/test") });
 // → Snapshot
 
 cfg.unwrap(dbUrl);
@@ -103,14 +104,14 @@ config.unwrap(poolSize);
 | `Snapshot.unwrap(k)` | `T` — the validated value; throws `UnboundTesseraError` if not in binding |
 | `Snapshot.safe(k)` | `{ ok: true; value: T } \| { ok: false; error: ConfigReadError }` |
 | `Snapshot.pick(tesserae)` | `Scope<ConfigOf<T>>` — runtime-restricted scope |
-| `Snapshot.explain(k)` | `{ zerno: string; identity: string; resolved: { source; key }; value: string }` |
+| `Snapshot.explain(k)` | `{ tessera: string; identity: string; resolved: { source; key }; value: string }` |
 | `Snapshot.toJSON()` | `Json` — secrets redacted by construction |
 | `LiveBinding.unwrap(k)` | `T` — re-reads from source (throttled by `maxStalenessMs`) |
 | `LiveBinding.snapshot()` | `Snapshot` — pinned immutable view |
 | `LiveBinding.epoch(k)` | `number` — monotonic counter, bumps on each change |
 | `LiveBinding.health()` | `HealthReport` — per-tessera status + timestamps |
 | `refresh(binding, opts?)` | `Promise<Snapshot>` — new pinned snapshot; never mutates in place |
-| `identityOf(tessera)` | `string` — content-addressed identity (`"tessv1:xxh128:..."`) |
+| `identityOf(tessera)` | `string` — content-addressed identity (`"tesserav1:xxh128:..."`) |
 | `literal(entry, value)` | `WiredEntry` — input-typed, validation runs |
 | `env(tessera, name)` | `WiredEntry` — ref rename, patches the declared ref in place |
 | `chain(tessera, ...links)` | `WiredEntry` — first-present fallback chain |
