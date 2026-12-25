@@ -200,7 +200,8 @@ interface LiveBinding {
                                 // re-validates ONLY when the raw value changed
   safe<T>(k: Tessera<T>): { ok: true; value: T } | { ok: false; error: ConfigReadError };
   snapshot(): Snapshot;         // THE per-request pin; single coherent pass per source
-  epoch(k: Tessera): number;       // monotonic; bumps when an accepted value changes
+  epoch(k: Tessera): number;       // monotonic; bumps when an accepted value changes AND on the
+                                // transition to invalid (single clock)
   health(): HealthReport;       // per-tessera staleness / last validation error
   pick(tesserae): Scope;           // pick() pins — a Scope is always a consistent cut
 }
