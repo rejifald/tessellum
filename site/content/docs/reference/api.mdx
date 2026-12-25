@@ -138,6 +138,10 @@ interface BindOptions {
   clock?: Clock;                 // time source for maxStalenessMs, coast budgets, and poll throttles;
                                  //   manualClock (testing kit) advances it by hand — no real waiting.
                                  //   A bind-site policy option, never a descriptor field → NOT in identity.
+  coherent?: readonly (readonly Tessera[])[];
+                                 // coherence groups: each is pinned and re-read as ONE cut when any
+                                 //   member expires. A group must resolve to a single provider, else
+                                 //   CoherenceGroupSourceError. Bind-site, NOT in identity (ADR 0004).
   attest?: boolean;              // verify the committed lockfile's wiring digest against this root's
                                  //   effective wiring; divergence → WiringSkewError. Default false.
                                  //   SERVER targets only: on CLIENT-covered targets the check is
@@ -469,6 +473,7 @@ Variants: `InactiveVariantError` (subclass of `UnboundTesseraError`) ·
 Writes: `WriteConflictError` · `NotWritableError` · `WriteFailedError` ·
 `WriteMangledError` · `VerifyCapabilityError` · `ProviderContractError` ·
 `AtomicBatchTooLargeError`.
+Coherence: `CoherenceGroupSourceError` (bind) · `CoherenceError` (pin).
 Shapes & wiring: `LivenessViolationError` · `ReservedKeyError` · `UnknownWiringError` ·
 `WiringCollisionError` · `WiringExposureError` · `WiringSkewError` ·
 `DuplicateWiringError` · `NoWiringError`.
