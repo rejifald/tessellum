@@ -270,7 +270,8 @@ type ReadSlot =
 interface AsyncProvider {
   id: string;                 // stable identity — recorded in the lockfile (anonymous impls error on bake-covered targets)
   color: "async";             // declared, never guessed — untyped color is a compile error
-  limits?: { maxReadBatch?: number; maxWriteBatch?: number };
+  class?: "config";           // the default; class: "secret" is SecretProvider, below
+  limits?: { maxReadBatch?: number; maxWriteBatch?: number; maxConcurrentBatches?: number };
   read(keys: readonly string[]): Promise<readonly ReadSlot[]>;
   // BATCH-ONLY, input-aligned: result[i] answers keys[i]; length mismatch = ProviderContractError.
   write?(entries: ReadonlyArray<{ key: string; raw: Json; ifVersion?: string }>):
@@ -280,6 +281,7 @@ interface AsyncProvider {
     strongRead?: boolean; echoWrite?: boolean; normalizes?: boolean;
     atomicWrites?: boolean;      // batch write = one transaction, all-or-nothing incl. CAS abort
     consistentReads?: boolean;   // one read() within maxReadBatch = one consistent cut
+    holdsSecrets?: boolean;      // this general store legitimately holds secrets — full secret obligations apply
   };
 }
 // Core guarantees: unique keys, never-empty batches, chunking is CORE's job (provider-

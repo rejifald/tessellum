@@ -15,7 +15,7 @@ The tool is the **async binding**: live semantics with async transport plus oper
 import type { Json } from "tessellum";
 
 type ReadSlot =
-  | { raw: Json; version?: string }   // present
+  | { raw: Json; version?: string; cacheUntil?: number }   // present; cacheUntil bounds the cache
   | { absent: true }                       // definitively absent
   | { error: unknown };                    // per-key store failure (final — provider retries transients internally)
 
