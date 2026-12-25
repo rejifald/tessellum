@@ -166,7 +166,7 @@ export default {
 
 ## Derived-tessera expression language
 
-No `derive()` tessera, no expression strings in descriptors. Derivation is code, and a derivation DSL re-implements your language badly. It would also break the contract-not-dependency gate: descriptors round-trip as JSON, and closures do not serialize — while expression *strings* would be an eval surface. Compute derived values in the host language:
+No `derive()` tessera, no expression strings in descriptors. Derivation is code, and a derivation DSL re-implements your language badly. It would also break the contract-not-dependency gate: descriptors round-trip as JSON, and closures do not serialize — while expression *strings* would be an eval surface. The one declared form, `inherit(target, base, ops?)`, is not a language: it adapts an inherited value with a small fixed set of data-only ops ([ADR 0001](https://github.com/rejifald/tessellum/blob/main/docs/adr/0001-tessera-inheritance.md)). Compute any other derived values in the host language:
 
 ```ts
 const cfg = bind([dbHost, dbPort]);

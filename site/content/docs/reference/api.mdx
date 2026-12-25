@@ -133,7 +133,9 @@ interface BindOptions {
                                  //   attempt ≤ readTimeoutMs, then fail-fast; 0 = die on first strike
   onInvalid?: (tessera: Tessera, raw: string, issues: Issue[]) => void; // once per (tessera, distinct raw); secrets get { rawDigest, length }
   onSourceError?: (tessera: Tessera, cause: unknown) => void;           // never routed through onInvalid
-  invalid?: KeepLastGood[];      // keepLastGood(tessera, { maxCoastMs }) — maxCoastMs required
+  invalid?: (KeepLastGood | UseDefault)[];
+                                 // keepLastGood(tessera, { maxCoastMs }) — maxCoastMs required;
+                                 //   useDefault(tessera) — coast to its validated default (ADR 0001)
   unify?: { accept: Tessera; aliases: string[] }[];                  // identity alias table (see Identity)
   clock?: Clock;                 // time source for maxStalenessMs, coast budgets, and poll throttles;
                                  //   manualClock (testing kit) advances it by hand — no real waiting.
@@ -257,6 +259,24 @@ Discriminants and `when()` condition tesserae must be `freshness: "snapshot"`
 tagged JSON (`relv1|` content-addressed); nesting is rejected in v1
 (`VariantsNestingError`). A variants group is client-**ineligible** in v1
 (`VariantsInClientTargetError`). Full semantics: [Conditional config](/docs/concepts/conditional).
+
+## Inheritance — `inherit()`
+
+```ts
+inherit(target, base)           // target falls back to base's fully resolved value
+inherit(target, base, ops)      // …adapted by data-only ops, never a function:
+                                //   replace | template | prepend | append | multiply | add
+bind([inherit(authLogLevel, logLevel)]);   // binds as the target's ONE entry
+```
+
+A declared, identity-bearing relation (`relv1|`, like `variants()`), single-base and
+transitive. Resolution order is the target's own sources, then the base through its own
+declaration, then the target's `default`. The base's schema validates first, the ops adapt,
+and the target's schema validates last; a directly set value skips the ops. An inherited
+value the target rejects is loud (it joins `MissingConfigError`) unless the bind site opts
+in with `{ invalid: [useDefault(target)] }`. Guardrails: `InheritanceExposureError` (public
+from secret), `InheritanceCycleError`, `InheritanceFreshnessError` (snapshot from live).
+Full contract: [ADR 0001](https://github.com/rejifald/tessellum/blob/main/docs/adr/0001-tessera-inheritance.md).
 
 ## Async bindings and writes — `tessellum/async`
 
@@ -481,6 +501,7 @@ Coherence: `CoherenceGroupSourceError` (bind) · `CoherenceError` (pin).
 Shapes & wiring: `LivenessViolationError` · `ReservedKeyError` · `UnknownWiringError` ·
 `WiringCollisionError` · `WiringExposureError` · `WiringSkewError` ·
 `DuplicateWiringError` · `NoWiringError`.
+Inheritance: `InheritanceExposureError` · `InheritanceCycleError` · `InheritanceFreshnessError`.
 Secret plane: `SecretLiteralError` · `ExposureMigrationError` · `DescriptorError`.
 Every error names the tessera key, the layer, and a next step. For secret tesserae, BYO
 validator text is untrusted (validators echo received values): reports carry issue counts
