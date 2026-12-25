@@ -272,8 +272,8 @@ Related settled points: mapping *functions* are dropped from the public source-t
   artifact is a **committed lockfile** (`config.manifest.lock.json`) with per-entry
   provenance, gated by `bake --check` in a zero-credential CI job. See
   [Bake](/docs/bake/overview).
-- **Call shapes** — resolved: `bind()` accepts single/array/record entries and a single
-  source without array wrapping; the snapshot mirrors the input shape via `.value` /
+- **Call shapes** — resolved: `bind()` accepts single/array/record entries;
+  the snapshot mirrors the input shape via `.value` /
   `.values` (a real frozen tuple for arrays — snapshots are deliberately *not* iterable,
   because positional iterable types are a lie in TypeScript). See
   [Binding](/docs/concepts/binding).

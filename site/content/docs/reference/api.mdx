@@ -75,11 +75,11 @@ function defineTesserae<T extends readonly Tessera[]>(tesserae: T): T;
 
 ```ts
 // One generic signature per door (TS >= 5.0 `const` type parameters — the floor).
-// Entries: a single tessera/variants group, an array, or a record. Sources: one or many.
+// Entries: a single tessera/variants group, an array, or a record.
 // The snapshot mirrors the input shape:
-//   bind(dbUrl, src).value                 : string
-//   bind([dbUrl, poolSize], src).values    : readonly [string, number]  (real frozen tuple)
-//   bind({ db: dbUrl }, src).values.db     : string  (record under YOUR names;
+//   bind(dbUrl).value                 : string
+//   bind([dbUrl, poolSize]).values    : readonly [string, number]  (real frozen tuple)
+//   bind({ db: dbUrl }).values.db     : string  (record under YOUR names;
 //                                            variants entries yield the match() union)
 // Snapshots are deliberately NOT iterable (positional iterable types are a lie in TS).
 // .value/.values are ABSENT on LiveBinding/AsyncBinding (freshness is a type parameter;

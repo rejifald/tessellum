@@ -5,7 +5,7 @@ description: Values exist only inside explicit bindings — per-entry wiring com
 
 ## Values exist only inside bindings
 
-A `Tessera<T>` is an inert descriptor. Importing it costs nothing, reads nothing, validates nothing. The value comes into existence in exactly one place: a **binding**, where you hand a set of tesserae and a set of source implementations to `bind()`.
+A `Tessera<T>` is an inert descriptor. Importing it costs nothing, reads nothing, validates nothing. The value comes into existence in exactly one place: a **binding**, where you hand a set of entries — tesserae, bare or wired — to `bind()`.
 
 ```ts
 import { z } from "zod";

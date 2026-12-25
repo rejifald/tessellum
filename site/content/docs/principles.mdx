@@ -75,7 +75,7 @@ Every feature must pass all of these. "It would be convenient" never overrides a
   explicit opt-in. The browser entry ships **no secret-capable sources at all** — this is a
   structural guarantee, not a policy check.
 - **P8 — Eager validation over the explicitly bound subset is the default.**
-  `bind(tesserae, sources)` validates exactly the listed set, now, with one aggregated error.
+  `bind(entries)` validates exactly the listed set, now, with one aggregated error.
   The lazy door is **half-lazy**: `bind.lazy()` still resolves raw *presence* eagerly
   (missing vars die at bind) and defers only validator execution. The truly-zero door is
   named `bind.unchecked()` so the name carries the warning.
