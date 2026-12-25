@@ -87,6 +87,14 @@ The flip side: since the tessera holds no value, reading one requires a binding,
 ```ts
 import { tessera } from "tessellum";
 import { bind } from "tessellum/node";
+import { z } from "zod";
+
+const poolSize = tessera({
+  key: "DB_POOL_SIZE",
+  schema: z.coerce.number().int().min(1).max(100),
+  exposure: "public",
+  default: 10,
+});
 
 const cfg = bind([poolSize]);
 
