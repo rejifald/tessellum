@@ -32,9 +32,8 @@ just the core's.
   as [ADRs 0004–0011](docs/adr/). This roadmap covers the *second* review pass
   ([#41–63](https://github.com/rejifald/tessellum/issues/41)).
 - The **[decisions registry](site/content/docs/reference/decisions.mdx)** is the running
-  source of truth. It currently still lists only the original six questions; **backfilling
-  #41–63 into it is task zero** (cheap, makes the rest trackable), and thereafter each item
-  graduates to a one-line ADR pointer *as it is settled*, exactly as the
+  source of truth. The backfill of #41–63 into it is done; what remains is per-item
+  graduation: each item becomes a one-line ADR pointer *as it is settled*, exactly as the
   [ADR README](docs/adr/README.md) describes. Registry re-sync is therefore a running
   obligation, not a discrete phase.
 - Proposed ADR numbers below start at **0012**, aligning with the scope-cut already referenced
