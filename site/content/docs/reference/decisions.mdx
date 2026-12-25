@@ -224,7 +224,8 @@ post-state report mode observes is always exactly one transaction, never a smear
 
 ## 8. Secrets in `.values`
 
-The `.values` view ships with **raw values plus a hardened bag** (null prototype,
+The `.values` view ships with **unwrapped values** (a secret is its `Secret<T>`, per
+[ADR 0002](https://github.com/rejifald/tessellum/blob/main/docs/adr/0002-secret-value-representation.md)) **plus a hardened bag** (null prototype,
 redacting `toJSON`, redacting Node inspect hook — so `JSON.stringify` and `console.log`
 never dump secrets; spread is the documented residual, equivalent to calling `unwrap()` on
 every tessera). Two alternatives were considered and are recorded as revisitable:

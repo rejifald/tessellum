@@ -58,7 +58,7 @@ interface TesseraConfig {
 
 function tessera(config: TesseraConfig): Tessera<T>;
 // T inferred from the schema's OUTPUT: z.coerce.number() -> Tessera<number>.
-// No schema -> Tessera<string>.
+// No schema -> Tessera<string>. Secret exposure (the default) brands T: Tessera<Secret<string>>.
 ```
 
 Construction is **inert**: zero I/O, zero validation, zero registration, zero caching. The
@@ -77,9 +77,9 @@ function defineTesserae<T extends readonly Tessera[]>(tesserae: T): T;
 // One generic signature per door (TS >= 5.0 `const` type parameters — the floor).
 // Entries: a single tessera/variants group, an array, or a record.
 // The snapshot mirrors the input shape:
-//   bind(dbUrl).value                 : string
-//   bind([dbUrl, poolSize]).values    : readonly [string, number]  (real frozen tuple)
-//   bind({ db: dbUrl }).values.db     : string  (record under YOUR names;
+//   bind(dbUrl).value                 : Secret<string>  (dbUrl is secret, poolSize public)
+//   bind([dbUrl, poolSize]).values    : readonly [Secret<string>, number]  (real frozen tuple)
+//   bind({ db: dbUrl }).values.db     : Secret<string>  (record under YOUR names;
 //                                            variants entries yield the match() union)
 // Snapshots are deliberately NOT iterable (positional iterable types are a lie in TS).
 // .value/.values are ABSENT on LiveBinding/AsyncBinding (freshness is a type parameter;
@@ -235,7 +235,7 @@ function variants<D extends Tessera<string>, B>(on: D, branches: B): Variants<D,
 // and validates ONLY the active branch. Branches may reuse the same env key with
 // different schema/default — sibling branches never co-bind.
 snapshot.match(email)
-// → { type: "console", values: {} } | { type: "smtp", values: { host: string; … } } | …
+// → { type: "console", values: {} } | { type: "smtp", values: { host: Secret<string>; … } } | …
 // match() exists on Snapshot and eager bindings only — pin LiveBinding/AsyncBinding first.
 
 function when(cond: { tessera: Tessera; is: "set" | { equals: Json } | { in: Json[] } },

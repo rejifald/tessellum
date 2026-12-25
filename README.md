@@ -38,7 +38,7 @@ export const dbUrl = tessera({
   doc: "Primary Postgres connection string",
   // exposure defaults to "secret" — fail closed
 });
-// → Tessera<string>  (frozen descriptor, zero I/O)
+// → Tessera<Secret<string>>  (frozen descriptor, zero I/O)
 
 export const poolSize = tessera({
   key: "DB_POOL_SIZE",
@@ -56,7 +56,7 @@ const cfg = bind({ db: env(dbUrl, "PLATFORM_PG_URL"), pool: poolSize });
 // → Snapshot  (pinned, immutable; LiveBinding only if a bound tessera is live)
 
 cfg.unwrap(dbUrl);
-// → "postgres://localhost:5432/mydb"  (T, the validated string)
+// → "postgres://localhost:5432/mydb"  (Secret<string> — usable anywhere a string is)
 
 cfg.safe(poolSize);
 // → { ok: true, value: 10 }  or  { ok: false, error: ConfigReadError }
@@ -70,7 +70,7 @@ const cfg = bind(dbUrl, { env }); // inside fetch(req, env) — the bag is requi
 // → Snapshot  (single-read pin for this request)
 
 cfg.unwrap(dbUrl);
-// → "postgres://prod:5432/app"  (string)
+// → "postgres://prod:5432/app"  (Secret<string>)
 ```
 
 ```ts

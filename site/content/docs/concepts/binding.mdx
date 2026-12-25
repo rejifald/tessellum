@@ -32,7 +32,7 @@ export const dbTesserae = defineTesserae([dbUrl, poolSize]);
 const cfg = bind(dbTesserae); // bare entries resolve their declared refs against
                            // this entry point's natural defaults: process.env + fs
 
-cfg.unwrap(dbUrl);    // string — sync, typed from the schema's output
+cfg.unwrap(dbUrl);    // Secret<string> — sync, typed from the schema's output, branded secret
 cfg.unwrap(poolSize); // number
 ```
 
@@ -59,15 +59,15 @@ view matching the shape you handed it. This is the answer to "what *is* `cfg`?":
 ```ts
 // SINGLE — no brackets anywhere
 const cfg = bind(dbUrl);
-cfg.value;                       // : string — the one value
+cfg.value;                       // : Secret<string> — the one value
 
 // ARRAY — .values is a real frozen tuple, positionally typed
 const cfg = bind([dbUrl, poolSize]);
-const [url, size] = cfg.values;  // : [string, number]
+const [url, size] = cfg.values;  // : [Secret<string>, number]
 
 // RECORD — .values is a typed record under YOUR names (recommended at composition roots)
 const cfg = bind({ db: dbUrl, pool: poolSize, email: emailVariants });
-cfg.values.db;                   // : string
+cfg.values.db;                   // : Secret<string>
 cfg.values.email;                // : the variants discriminated union — same as cfg.match(emailVariants)
 const { db, pool } = cfg.values;
 ```
@@ -93,7 +93,8 @@ Rules that keep the sugar honest:
 - **The values bag is guarded.** It is a null-prototype object whose `toJSON` applies the
   same secret redaction as `Snapshot.toJSON`, with a redacting Node inspect hook — so
   `JSON.stringify(cfg.values)` and `console.log(cfg.values)` never dump secrets. Spreading
-  it (`{ ...cfg.values }`) copies raw values into an unguarded plain object: treat spread
+  it (`{ ...cfg.values }`) copies the values into a plain object without the bag's own
+  guards (each secret is still its own guarded `Secret<T>`): treat spread
   as calling `unwrap()` on every tessera. Record keys `toJSON`, `then`, and `constructor` are
   rejected at bind (`ReservedKeyError`).
 - `.values` is a **read view at the composition root** — the handoff type for libraries
@@ -168,7 +169,7 @@ const binding = bind({
 });
 
 const cfg = await binding.snapshot();         // resolve once — an async pin
-cfg.unwrap(sgKey);                               // string — sync forever after
+cfg.unwrap(sgKey);                               // Secret<string> — sync forever after
 ```
 
 `await binding.snapshot()` is the old "resolve once, read sync forever" story; a
@@ -185,7 +186,7 @@ The same shape of rule applies to validators: async-ness can be input-dependent,
 A `Snapshot` is always pinned and immutable — it is the only type cross-package APIs accept. Validated outputs are contractually immutable too (deep-frozen in dev mode), so nothing downstream can mutate a config value another module already read.
 
 ```ts
-cfg.unwrap(dbUrl);    // string — throws the named errors above on failure
+cfg.unwrap(dbUrl);    // Secret<string> — throws the named errors above on failure
 cfg.safe(dbUrl); // { ok: true, value } | { ok: false, error } — non-throwing read
 cfg.explain(dbUrl); // provenance: which source won, which key resolved
 cfg.toJSON();       // full dump — secrets redacted by construction

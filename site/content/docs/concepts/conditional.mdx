@@ -95,8 +95,8 @@ no ref produced a value for EMAIL_SERVICE_TYPE and the tessera declares no defau
 ```ts
 const mail = cfg.match(email);
 // { type: "console";  values: {} }
-// | { type: "smtp";     values: { host: string; port: number; user: string; password: string } }
-// | { type: "sendgrid"; values: { apiKey: string } }
+// | { type: "smtp";     values: { host: Secret<string>; port: number; user: Secret<string>; password: Secret<string> } }
+// | { type: "sendgrid"; values: { apiKey: Secret<string> } }
 
 switch (mail.type) {
   case "smtp":

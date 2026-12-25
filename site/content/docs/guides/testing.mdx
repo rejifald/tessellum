@@ -49,7 +49,7 @@ it("reads typed values from a literal snapshot", () => {
     poolSize: literal(poolSize, 2),
   });
 
-  expect(cfg.unwrap(dbUrl)).toBe("postgres://127.0.0.1:5432/app_test");
+  expect(cfg.unwrap(dbUrl).reveal()).toBe("postgres://127.0.0.1:5432/app_test");
   expect(cfg.unwrap(poolSize)).toBe(2); // typed number, inferred from the schema
 });
 ```
