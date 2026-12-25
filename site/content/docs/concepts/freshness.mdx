@@ -66,6 +66,8 @@ The tesserae declare their file refs themselves, so bare entries are all the bin
 `Snapshot` is the only type cross-package APIs accept, and it is always pinned and immutable. `LiveBinding` is not assignable to `Snapshot` or `Scope`, so a library function typed against pinned config can never silently receive a drifting view:
 
 ```ts
+import type { Scope, ConfigOf } from "tessellum";
+
 // A library types its API against pinned, scoped config:
 export function createProxy(cfg: Scope<ConfigOf<typeof proxyTesserae>>) { /* ... */ }
 

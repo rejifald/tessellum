@@ -113,6 +113,8 @@ structuredClone(cfg.unwrap(apiKey)); // throws — serialization guard, no box r
 **Rotation cannot be sync-read-safe.** A token that expires mid-process would force `unwrap()` to block, go async, or hand out a stale credential — each of which breaks the contract that all reads are sync once a snapshot is pinned. A credential that rotates every 15 minutes fails the litmus: it is state. Fetch it with your vault's SDK. For config that legitimately re-resolves, rotation is spelled honestly as a deliberate act:
 
 ```ts
+import { refresh } from "tessellum";
+
 // Re-resolve at a moment you choose — not on a timer core hides from you:
 const next = await refresh(live); // new pinned Snapshot; all-or-nothing on partial failure
 ```

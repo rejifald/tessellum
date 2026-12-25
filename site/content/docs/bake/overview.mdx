@@ -59,6 +59,9 @@ The `client` list is **deny-by-default**. A package declaring `exposure: "public
 
 ```ts
 // Inside @acme/widget — the package's opinion:
+import { tessera } from "tessellum";
+import { z } from "zod";
+
 export const widgetTheme = tessera({
   key: "WIDGET_THEME",
   schema: z.enum(["light", "dark"]),

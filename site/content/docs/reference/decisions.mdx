@@ -61,6 +61,9 @@ The identity contract on the rest of this site includes `default` — presence a
 The lean is A: a loud error beats a silent wrong value. The escape hatch already exists and is cheap:
 
 ```ts
+import { tessera } from "tessellum";
+import { z } from "zod";
+
 // @acme/mailer v1.4.0
 const retries = tessera({
   key: "MAILER_RETRIES",
@@ -113,6 +116,7 @@ The argument for shipping is that the file source is what makes `freshness: "liv
 ```ts
 import { tessera } from "tessellum";
 import { bind } from "tessellum/node";
+import { z } from "zod";
 
 const rateLimit = tessera({
   key: "RATE_LIMIT",
