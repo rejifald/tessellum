@@ -52,7 +52,7 @@ interface TesseraConfig {
   sources?: SourceRef[];                // ordered precedence        (identity)
                                         //   default: [{ env: key }]
   default?: Json;                       // JSON only                 (identity)
-  freshness?: "snapshot" | "live";      // DEFAULT "snapshot"
+  freshness?: "snapshot" | "live";      // DEFAULT "snapshot"        (identity)
   version?: string;                     // schema-identity discriminator
 }
 

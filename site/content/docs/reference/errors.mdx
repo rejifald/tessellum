@@ -113,7 +113,7 @@ The message names the key, states the bound set it searched, and points at the c
 
 ## DescriptorMismatchError
 
-**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
+**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, `freshness`, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
 
 The error carries both canonical descriptors, a field-level diff of the identity subset, and a paste-able resolution:
 

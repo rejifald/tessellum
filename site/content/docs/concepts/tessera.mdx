@@ -152,7 +152,7 @@ const region = tessera({ key: "AWS_REGION", exposure: "public" });
 
 ## Identity fields vs cosmetic fields
 
-Two tesserae are the same tessera when their *identity subset* matches: `key`, `exposure`, `sources` (order-significant), `default` (presence and value), and the schema identity when available. Everything else — `doc`, examples, deprecation notes, and any unknown fields — is cosmetic and excluded.
+Two tesserae are the same tessera when their *identity subset* matches: `key`, `exposure`, `sources` (order-significant), `default` (presence and value), `freshness`, and the schema identity when available. Everything else — `doc`, examples, deprecation notes, and any unknown fields — is cosmetic and excluded.
 
 ```ts
 import { identityOf } from "tessellum";

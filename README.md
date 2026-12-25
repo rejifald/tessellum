@@ -139,9 +139,9 @@ Every feature passes all of them, or it doesn't ship. The load-bearing few — t
   secrets stay out of the client entirely. A secret's value is never resolved at build time;
   it's read at runtime, where the value lives.
 - **Identity by value, not by import.** A tessera's identity comes from its own definition —
-  name, validator, sources, exposure — not from where it's imported. Two packages can agree on
-  the same config contract without sharing a monolith, and a mismatch fails loudly instead of
-  drifting silently.
+  name, validator, sources, exposure, default, freshness — not from where it's imported. Two
+  packages can agree on the same config contract without sharing a monolith, and a mismatch
+  fails loudly instead of drifting silently.
 - **Config, not state.** If it can change while the process runs, it's state — reached by an
   explicit `live` tessera over a re-readable source, never by streaming or subscriptions.
 - **Honest claims.** Every guarantee states its boundary in the same breath — what the leak scan
