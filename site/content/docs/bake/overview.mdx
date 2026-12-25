@@ -172,7 +172,7 @@ Bake reads **public values** and **secret key names**. It never resolves a secre
 
 ## CI drift gate and dev loop
 
-`bake --check` re-derives everything and diffs against the committed artifacts — the CI gate that makes "someone changed a tessera and forgot to re-bake" a red build instead of a production `StaleBakeError`:
+`bake --check` re-derives everything and diffs against the committed artifacts — the CI gate that makes "someone changed a tessera and forgot to re-bake" a red build instead of a wrong or missing value in production, where there is no runtime `StaleBakeError` to catch it:
 
 ```bash
 $ tessellum bake --check

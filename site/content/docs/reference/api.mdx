@@ -445,7 +445,9 @@ Per target:
 
 - **client** → `config.baked.ts`: public literal values plus an inlined ~30-line snapshot
   shim that imports nothing at runtime (zero runtime dependency), carries the `Scope`
-  brand and per-tessera identity hashes, and throws `StaleBakeError` on bake/runtime skew.
+  brand and per-tessera identity hashes, and in development builds throws `StaleBakeError` on
+  bake/runtime skew. In production there is no such runtime check: `bake --check` in CI is the
+  guarantee (ADR 0003).
   A secret tessera in `targets.client` fails the bake.
 - **server** (optional wiring) → dynamic computed env access (`process.env[keys[i]]`),
   never static `process.env.KEY` (bundler `define` folds static member expressions into
