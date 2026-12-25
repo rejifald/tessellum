@@ -293,11 +293,10 @@ const result = await cfg.set(endpointUrl, url, { ifVersion: version, verify: "re
 - Plain read-back works but is chronically **inconclusive** behind lagging replicas — the
   read may predate your own write.
 
-**Equality is judged on the raw, canonically:** byte equality for string raws, RFC 8785
-canonical-JSON equality for JSON raws. A JSONB store reordering keys therefore passes
-canonical comparison in report mode — but such a store should still declare
-`normalizes: true`, which keeps revert gated off. Truncation, charset mangling, and
-number-precision loss all fail — they change the canonical form. A per-tessera `equals()`
+**Equality is judged at the schema level:** byte-equal, or structurally equal once parsed
+through the tessera's schema. A JSONB store reordering keys therefore passes in report
+mode — but such a store should still declare `normalizes: true`, which keeps revert gated
+off. Truncation and mangling fail — they change the parsed value. A per-tessera `equals()`
 hook is the escape hatch for stores whose rewrites are semantic-preserving but
 comparison-visible.
 
