@@ -113,7 +113,7 @@ project's own ship-gate.
 **Exit criteria.** Spikes are green in CI; budgets are enforced; the §12 planted-leak demo
 visibly fails the build and the near-miss does not. At this point the **v1 spec is build-ready
 and has cleared its own "ship only if the demo clearly wins" gate**
-([decisions §6](site/content/docs/reference/decisions.mdx)).
+([decisions §12](site/content/docs/reference/decisions.mdx)).
 
 ---
 
