@@ -517,8 +517,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   `exposure: "public"` is necessary, never sufficient.
 - **Build-once-deploy-many vs inlining.** Baking an env-varying value freezes the build
   env's value into promoted artifacts. *Rule:* baked = constant-per-build by contract;
-  env-varying browser values are an explicitly documented open problem (runtime-injected
-  JSON), not something we pretend inlining solves.
+  an env-varying browser value is re-baked per environment (the default) or delivered as a
+  runtime-injected public document (P13, ADR 0008) — not something we pretend inlining solves.
 - **Bake executes the manifest.** Evaluating a user module graph at build time is the
   build-time-RCE class StitchAPI already got bitten by (openapi codegen, PR #438). *Rule:*
   the manifest must be side-effect-free (checked: tessera construction is inert, so a manifest

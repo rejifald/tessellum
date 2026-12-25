@@ -1,13 +1,13 @@
 ---
 title: Bake
-description: The build-time CLI that turns declared tesserae into client artifacts, server wiring, and generated docs — the only channel by which config reaches the browser.
+description: The build-time CLI that turns declared tesserae into client artifacts, server wiring, and generated docs — the only channel that inlines config into the browser bundle.
 ---
 
 ## What bake is
 
 `tessellum bake` is a bundler-agnostic CLI build step. It runs before (or alongside) Vite, webpack, esbuild, Next — anything. It is not a plugin, and it does not need to be one: bake reads your manifest, emits plain modules and files, and your bundler consumes them like any other source.
 
-More importantly, bake is the **only client delivery channel**. Browser code never reads an env bag, never parses anything at runtime, and never imports the `tessellum` package at all in production. Config reaches the client exclusively as a generated module. That inversion is what makes the rest of the defense stack enforceable: there is exactly one road into the bundle, so every control watches one road.
+More importantly, bake is the **only channel that inlines client config**. Code that reads baked config never reads an env bag, never parses anything at runtime, and never imports the `tessellum` package at all in production. Build-constant config reaches the client exclusively as a generated module. That inversion is what makes the rest of the defense stack enforceable: there is exactly one road into the bundle, so every control watches one road. The one sanctioned alternative, for a public value that varies per environment, never enters the bundle: a [runtime-injected public document](/docs/guides/browser#build-once-promote-many), bound at the composition root and structurally incapable of carrying secrets ([ADR 0008](https://github.com/rejifald/tessellum/blob/main/docs/adr/0008-env-varying-public-values.md)).
 
 This also answers "how do I enumerate my config?" There is no runtime registry in core, ever — enumeration is bake's job, done at build time from the manifest.
 
@@ -190,7 +190,7 @@ $ echo $?
 
 Baking is not mandatory because builds are virtuous; it is mandatory exactly where the artifact crosses to an **untrusted runtime**:
 
-- **Declared client targets must bake.** Skipping bake with a `client` target declared fails the build: the generated module is the only way client code can read config, so its absence is an unresolvable import — and the required targets declaration turns that into a diagnosable "you declared an untrusted target and didn't bake it" instead of a mystery.
+- **Declared client targets must bake.** Skipping bake with a `client` target declared fails the build: the generated module is the only way client code can read baked config, so its absence is an unresolvable import — and the required targets declaration turns that into a diagnosable "you declared an untrusted target and didn't bake it" instead of a mystery.
 - **Trusted servers may runtime-bind.** A server is free to skip baked wiring entirely and call `bind(allTesserae)` from `tessellum/node` at boot. The trust boundary is different: the process already holds the secrets.
 
 ## The defense stack

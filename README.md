@@ -135,8 +135,8 @@ Every feature passes all of them, or it doesn't ship. The load-bearing few — t
 - **Browser-first, runtime-universal core.** No Node APIs in the core entry; `process.env` and
   file sources live in subpath entries.
 - **Fail-closed exposure.** `secret` is the default; `public` is the explicit opt-in.
-- **Bake is the only client delivery channel** — it inlines public values as literals and
-  leaves secrets out of the client entirely. A secret's value is never resolved at build time;
+- **Bake is the only channel that inlines client config** — public values ship as literals and
+  secrets stay out of the client entirely. A secret's value is never resolved at build time;
   it's read at runtime, where the value lives.
 - **Identity by value, not by import.** A tessera's identity comes from its own definition —
   name, validator, sources, exposure — not from where it's imported. Two packages can agree on
