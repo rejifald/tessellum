@@ -53,7 +53,7 @@ cfg.unwrap(poolSize);
 
 `bind()` accepts a single entry, an array, or a record — and the snapshot grows a value
 view matching the shape you handed it. This is the answer to "what *is* `cfg`?": it is a
-`Snapshot` (pinned, immutable, carrying the full `get`/`pick`/`explain` API), and its
+`Snapshot` (pinned, immutable, carrying the full `unwrap`/`pick`/`explain` API), and its
 `.value`/`.values` view mirrors your input.
 
 ```ts

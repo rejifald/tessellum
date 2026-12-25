@@ -190,7 +190,7 @@ Not in v1. Expired reads block on a per-key single-flight re-read, so `maxStalen
 stays an honest hard bound — serve-stale-while-revalidating would make the name a lie.
 If demand materializes it arrives as a loudly-named opt-in, never a silent default.
 Related deferral: `cfg.update(tessera, fn, { retries })` read-modify-write sugar — it is a
-five-line userland loop over `get`/`set`/`WriteConflictError`; core adds it only if
+five-line userland loop over `unwrap`/`set`/`WriteConflictError`; core adds it only if
 demand proves out.
 
 **Separately settled — cross-key coherence within an async `snapshot()`** (a different
