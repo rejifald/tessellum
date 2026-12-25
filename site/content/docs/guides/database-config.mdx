@@ -132,6 +132,7 @@ export const rateLimit = tessera({
   schema: z.coerce.number().int().positive(),
   doc: "Requests per minute, per API key.",
   exposure: "public",
+  sources: [{ provider: "pg-config" }],
   default: "100",
   freshness: "live",
 });
@@ -141,6 +142,7 @@ export const corsOrigins = tessera({
   schema: z.string().transform((s) => s.split(",").map((o) => o.trim())),
   doc: "Comma-separated allowed origins.",
   exposure: "public",
+  sources: [{ provider: "pg-config" }],
   default: "https://app.example.com",
   freshness: "live",
 });
