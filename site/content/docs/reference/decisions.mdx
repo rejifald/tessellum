@@ -151,7 +151,7 @@ For servers the tension is structural. Validators are BYO Standard Schema object
 ```ts
 // Tier 2: the library is a real dependency here, and that is the point —
 // secrets validate at runtime, where the value actually lives
-import { bind } from "tessellum";
+import { bind } from "tessellum/node";
 import { serverTesserae } from "./config/tesserae";
 
 const cfg = bind(serverTesserae);

@@ -457,7 +457,8 @@ Per target:
   A secret tessera in `targets.client` fails the bake.
 - **server** (optional wiring) → dynamic computed env access (`process.env[keys[i]]`),
   never static `process.env.KEY` (bundler `define` folds static member expressions into
-  literal secrets), and never values.
+  literal secrets), and never values. At boot it checks **presence only** — one aggregated
+  error naming every missing key — and it imports nothing (ADR 0010).
 
 Bake **never resolves secret values** — public values and secret key *names* only.
 Secrets validate at runtime, where the value actually lives. See
