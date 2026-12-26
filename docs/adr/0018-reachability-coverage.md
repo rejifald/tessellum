@@ -283,9 +283,9 @@ read again.
 | 0017 D1, C: the scan needs a flag | The note appears only with that flag; without it, `not checked` |
 | 0017 D2 changed, or no scan of the built client | No input is left. Option C of D2: drop the report |
 
-**One overlap to settle in ADR 0017.** Its D2 fails the check when no identity is in the built client. A
-client that only passes `config` to packages has none: the probe found zero identities with all three
-bundlers, while the values were there. This ADR's rule 2 recognises such a client.
+**ADR 0017 D2 uses the two rules of D4 as well.** It fails the check when the built client shows neither
+an identity nor a key. Identities alone would not do: a client that only passes `config` to packages has
+none. The probe found zero with all three bundlers, while the values were there.
 
 ---
 

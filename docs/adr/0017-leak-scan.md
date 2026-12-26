@@ -102,9 +102,12 @@ export default {
 
 - `clientAssets` is missing, or a directory in it is missing or holds no text file to scan;
 - a directory resolves to a real path outside the workspace;
-- **no JavaScript file in it contains an identity from the baked client module.** That is the evidence
-  that this is the client that was baked. The identity of a handle that the client uses survived Vite,
-  esbuild and webpack in the probe; an unused handle was dropped.
+- **no JavaScript file in it contains an identity from the baked client module, or the key of one of its
+  entries as a whole quoted string** (the two rules of ADR 0018 D4). That is the evidence that this is
+  the client that was baked. The identity of a handle that the client uses survived Vite, esbuild and
+  webpack in the probe; an unused handle was dropped. A client that only passes `config` to packages
+  imports no handle, so it has no identity: there the key in the package's own descriptor counts. A key
+  is weaker evidence, because that descriptor is in the build even if the baked module is not.
 
 **Limit.** The scan cannot tell that `dist` is older than the source. A handle from an older bake is an
 unknown hash, so it is normally a finding; other stale code is scanned as it is.
