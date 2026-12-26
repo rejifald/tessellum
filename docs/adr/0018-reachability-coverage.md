@@ -94,7 +94,8 @@ entry inside it is public and attested before this report runs.
 
 A and C differ little, and C is a sound choice. A is recommended because the reading is already paid for
 and every entry it named in the probe app was one that the client did not use. If the author rejects ADR
-0017's scan of the built client, C is the answer.
+0017's scan of the built client, C is the answer. C drops the note, not the rules of D4: ADR 0017 D2 fails
+the check by them, so they stay and move into that ADR.
 
 **The name goes.** "Coverage" promises completeness. The output and the pages say "unused client entries".
 
@@ -279,7 +280,9 @@ read again.
 | 0016 D1, B: bake defends against a hostile package | The client is built in a job of its own, as ADR 0017 D1 says. The note reads the same output |
 | 0016 D2, another mechanism or none | No change. The entries come from the generated module, and nothing here is executed |
 | 0016 D3, C: no bundler | No change to A. Option B of D2 would then have to bring its own resolver |
-| 0017 D1, B: a separate `tessellum scan` | The note moves to that command |
+| 0016 D3, A or D: where the bundler comes from | No change |
+| 0017 D1, A or D: `--check` scans | As written. Under D, `tessellum scan` does not print the note: the same entries would be listed twice |
+| 0017 D1, B: only a separate `tessellum scan` | The note moves to that command |
 | 0017 D1, C: the scan needs a flag | The note appears only with that flag; without it, `not checked` |
 | 0017 D2 changed, or no scan of the built client | No input is left. Option C of D2: drop the report |
 
@@ -311,7 +314,8 @@ none. The probe found zero with all three bundlers, while the values were there.
   - [`overview`](../../site/content/docs/bake/overview.mdx):207: the row goes. :173-187: D6's text and
     D7's sample. :76: D8's term. The table at :106-114 stays as it is.
   - [`non-goals`](../../site/content/docs/reference/non-goals.mdx):201-208 and :221: one direction, in the
-    built client, as a note.
+    built client, as a note. :196: "Bake does not scan your bundle to discover which tesserae the client
+    uses" becomes "Bake never derives the client target from a scan of your bundle".
   - [`principles.md`](../../principles.md):497-498 and :575: the report leaves both. :616-617 stays true.
   - `site/content/docs/principles.mdx`: regenerated, never edited.
   - [`leak-scan`](../../site/content/docs/bake/leak-scan.mdx):6,
