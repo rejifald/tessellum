@@ -66,8 +66,11 @@ library-author adoption surface (`guides/library-authors`):
 
 ### The spike
 
-A throwaway spike (`scratchpad/spike31/`, referenced by path, not committed) settled the
-mechanics empirically. `bash run.sh` prints PASS/FAIL per assertion; all pass.
+A throwaway spike, never committed, settled the mechanics empirically. Its results are now
+checked by [`src/spikes/cross-install/`](../../src/spikes/cross-install/): the runtime ones by
+`identity-core.test.ts` (`pnpm test`, two module instances of one model file), the type-level ones
+by `scope-brand.test-d.ts` (`pnpm typecheck`). The other file names, the TypeScript version and the
+quoted diagnostics below are the original spike's.
 
 **Runtime** (`driver.mjs`, Node, no deps): two **byte-identical copies** of a mini identity core
 (`lib-a/`, `lib-b/`) stand in for two installs — genuinely separate module instances, separate
