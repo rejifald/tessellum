@@ -78,7 +78,7 @@ producible by the zero-import baked shim. **This is the critical-path milestone*
 | [#51](https://github.com/rejifald/tessellum/issues/51) | Leak-scan measure, thresholds, encoded-string handling, fixtures | **ADR 0017** — leak scan |
 | [#52](https://github.com/rejifald/tessellum/issues/52) | What computes the client-reachable tessera set | **ADR 0018** — reachability coverage |
 | [#53](https://github.com/rejifald/tessellum/issues/53) | JSON-Schema emission reconciled with P4 (opaque validators) | **ADR 0019** — document schema emission |
-| [#63](https://github.com/rejifald/tessellum/issues/63) | Browser-safe dev-check guard (not `process.env.NODE_ENV`) | Spec fix in `bake/overview` |
+| [#63](https://github.com/rejifald/tessellum/issues/63) | Browser-safe dev-check guard (not `process.env.NODE_ENV`) | Done: separate `config.baked.dev.ts`, dated note in ADR 0003 |
 | [#62](https://github.com/rejifald/tessellum/issues/62) | ADR 0003 bundle numbers reproduce (166× claim vs 16.4× measured) | Doc correction done; runnable measurement tracked in [#59](https://github.com/rejifald/tessellum/issues/59) |
 
 **Exit criteria.** Each bake artifact has a schema; each security claim names its mechanism and

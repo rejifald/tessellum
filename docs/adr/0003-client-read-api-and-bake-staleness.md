@@ -96,6 +96,33 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    loaded chunk. A **static** descriptor import does *not* strip — it retains ~65 KB of zod in
    prod (the trap this clause exists to prevent).
 
+   > **Note (2026-12-26): the dev check is a separate module, imported by the app**
+   > ([#63](https://github.com/rejifald/tessellum/issues/63)). The project author chose this on
+   > 2026-12-25: bake emits `config.baked.dev.ts`, and `config.baked.ts` carries no environment
+   > guard and no reference to descriptors. It is the "separate dev module" form allowed above.
+   > The app opts in behind its bundler's own dev flag, with Vite
+   > `if (import.meta.env.DEV) void import("./config.baked.dev")`. The check is therefore not
+   > automatic, as this decision and the Consequences below say it is. It reports when the dev
+   > module loads, not at `unwrap()`, and does not run in `vite build --mode development`. The
+   > lints allow exactly this: the dev flag, and descriptors reached only through
+   > `config.baked.dev.ts`.
+   >
+   > The reason: bake emits one module for every bundler, and no single guard expression is
+   > replaced by all of them. Checked on 2026-12-25 for #63 with a hand-written baked module that
+   > reaches its descriptors by a guarded dynamic import, zod 4.4.3:
+   >
+   > | bundler | `process.env.NODE_ENV !== "production"` | `import.meta.env?.DEV` |
+   > | --- | --- | --- |
+   > | Vite 7.3.6 and 8.0.16, `build` | removed | removed |
+   > | Vite, `build --mode development` | removed: the same file as production | removed |
+   > | webpack 5.106.2, production | removed | not measured |
+   > | esbuild 0.28.0, `--minify` | removed | kept: always false, the zod chunk is emitted |
+   > | esbuild, `platform: "neutral"` | kept | kept |
+   > | Rollup 4.27.4, no plugins | kept | kept |
+   >
+   > Where `process.env` is kept, the browser throws `ReferenceError` when the config module
+   > loads. No committed test reproduces this table.
+
 ## Options considered
 
 - **Option 1 *(chosen)*** — handles + build-time staleness. Zero-dep client, runtime net
