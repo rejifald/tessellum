@@ -73,7 +73,7 @@ The last row is a full escape. `process._debugProcess(pid)` makes another Node p
 open its inspector, and no permission covers it (Node 24's page says so). The child then connected to
 `127.0.0.1:9229` and evaluated `process.env.CANARY_SECRET` in its parent. A `SIGUSR1` listener in the
 parent, or `--disable-sigusr1` (v22.14.0), stopped that. Neither helped when the target was the
-*grandparent*, which is where a package manager running `tessellum bake` sits.
+*grandparent*, which is where a package manager written in Node sits.
 
 **So on Node 22 and 24, code that wants out gets out.** Code that is merely wrong does not.
 
@@ -169,8 +169,8 @@ statement would still apply.
 - **The bundler is itself a reader.** With esbuild's defaults,
   `import token from "../outside.json"` put a file from outside the project into the bundle, and so did
   a symlink inside the project. Bake therefore refuses a file whose *real* path is outside the workspace
-  or the installed packages, and accepts only JavaScript, TypeScript and JSON. The same probe with that
-  check refused both. A `.env` was refused already, because no loader takes it.
+  or the installed packages, and accepts only JavaScript, TypeScript and JSON. With a check on the real
+  path, the same probe refused both. A `.env` was refused already, because no loader takes it.
 - **What that leaves open.** A JSON file *inside* the project can be imported, whatever it holds.
 
 #### For the author: where the bundler comes from (P6)
@@ -188,7 +188,7 @@ statement would still apply.
 | Property | Node 22 (from 22.13) and 24 | Node 26 | How |
 | --- | --- | --- | --- |
 | No reads of CI secret env | **Enforced** | Enforced | The child starts with `env: {}`. Nothing is filtered, because nothing is passed. That includes `NODE_OPTIONS` |
-| No filesystem reads (`.env`, `.npmrc`, a git token) | **Enforced** for the child | Enforced | Only the bundle's directory is granted. The bundler's own reads are limited by D3 |
+| No filesystem reads (`.env`, `.npmrc`, a git token) | **Enforced** for `node:fs`; **detected** for `node:sqlite` | Enforced | Only the bundle's directory is granted. The bundler's own reads are limited by D3 |
 | No filesystem writes | **Enforced** for `node:fs`; **detected** for `node:sqlite` | Enforced | No write grant at all. Bake's own process writes the outputs |
 | No child processes | **Enforced** | Enforced | No grant. Workers and addons are the same |
 | No network | **Detected** (D5) | Enforced | `--allow-net`, which exists from v25.0.0, is not passed |
@@ -219,7 +219,7 @@ module, and throws. Bake fails if anything was recorded.
 - **zod 4.6.7, valibot 1.6.0 and arktype 3.0.11 recorded nothing,** at import or while validating, on all
   four versions.
 - **The error** is bake's own and about the manifest, not about a tessera. ADR 0014, drafted in #84,
-  leaves such failures for later and names it.
+  leaves that group unnamed for now; its name belongs in that ADR's table.
 
 **Weighed: Node's audit mode.** `--permission-audit` publishes violations without denying them. It
 exists from v24.20.0 and not in 22, so the wrapper is needed anyway.
@@ -332,7 +332,7 @@ True for the options recommended above:
 > **This catches mistakes. It is not a sandbox.** A package that means harm can get around it:
 >
 > - Node 22 and 24 cannot block the network. Bake detects ordinary network calls, and code can hide one.
->   The same goes for a file written through `node:sqlite`.
+>   The same goes for a file opened through `node:sqlite`.
 > - Code in that process can reach other Node processes of the same user through their debugger, and read
 >   their environment.
 > - A JSON file inside your project can be imported like any module.
