@@ -45,7 +45,7 @@ These findings are sequenced by milestone in **[ROADMAP.md](https://github.com/r
 | 57 | Per-feature size budgets (P6) | D | Open: stand them up in `.size-limit.json` + the README table |
 | 58 | Internal architecture seams | D | Open: record pipeline order, the source-injection seam, the scope table, cache/epoch |
 | 59 | Spikes as committed tests | D | Open: re-create the lost spike reference implementations |
-| 60 | §12 proof-gate demo | D | Open: repo shape, unpublished-build consumption, CI, comparison rubric |
+| 60 | §12 proof-gate demo | D | Planned: [docs/proof-gate.md](https://github.com/rejifald/tessellum/blob/main/docs/proof-gate.md) fixes the shape (`demo/` in this repository, installing a packed build), the CI proof and the rubric. The demo itself waits for the library |
 | 61 | Site availability markers | D | Open: mark deferred surface so the site does not overclaim at v0.1 |
 
 ## 1. Is `default` part of the identity hash?
@@ -326,7 +326,7 @@ Both names are settled.
 
 ## 12. The v0.1 proof gate
 
-The last open decision is whether to ship at all, and it has a pass/fail procedure attached. Before a v0.1 tag exists, one public demo repository must show a **single tesserae file, consumed unchanged** — never forked per runtime — by:
+The last open decision is whether to ship at all, and it has a pass/fail procedure attached. Before a v0.1 tag exists, one public demo (the `demo/` folder of this repository, installing a packed build of the commit under test) must show a **single tesserae file, consumed unchanged** — never forked per runtime — by:
 
 1. **A Node server** — runtime `bind` from `tessellum/node` over bare entries, plus one `freshness: "live"` file-ref tessera proving poisoning, `keepLastGood`, and `epoch()` against an edited file.
 2. **A Cloudflare Worker** — per-request `bind(entries, { env })` from `tessellum/workers`: the case import-time validators structurally cannot handle, demonstrated rather than asserted.
@@ -344,3 +344,5 @@ const cfg = bind([
 ```
 
 The bar is comparative, not aesthetic: the demo must **clearly beat t3-env plus hand-rolling** — fewer lines at the call sites, guarantees the incumbents structurally cannot make (per-request Worker binding, fail-closed secrets, a build that fails on a planted leak, tests without env mutation), and no asterisks. If it does not clearly win, the honest outcome is to publish the demo and the learnings and stop. The ecosystem does not need a fifth config library that is merely different.
+
+How the demo is built, how CI proves the planted leak, and the rubric that decides "clearly beat" were fixed before any demo code, in [docs/proof-gate.md](https://github.com/rejifald/tessellum/blob/main/docs/proof-gate.md). The gate needs client-bake, so v0.1 is not tagged before client-bake exists.
