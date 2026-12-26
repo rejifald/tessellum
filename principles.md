@@ -60,7 +60,7 @@ Every feature must pass all of these. "It would be convenient" never overrides a
   revalidate-on-fallback as the always-on floor.
 - **P5 — Browser-first, runtime-universal core.** No Node APIs in the core entry. Node-only
   capabilities (`process.env`, file sources) live in subpath entries. Sources are declared
-  on the descriptor as **data refs**; source **implementations** are injected at bind.
+  on the descriptor as **data refs**; source **implementations** are injected at bind ([how](docs/architecture.md)).
 - **P6 — Bundle-frugal.** Zero runtime dependencies. Measured per-feature size budgets
   enforced in CI, published in the README. Subpath-split so the sync read path stays tiny.
 - **P7 — Fail-closed exposure.** `exposure` defaults to `"secret"`. `"public"` is the
