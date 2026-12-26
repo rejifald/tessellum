@@ -1,6 +1,6 @@
 # ADR 0016 — The manifest's constrained context
 
-- **Status:** Proposed (2026-12-26; design phase — no code yet; awaiting author ratification)
+- **Status:** Accepted (2026-12-27; design phase — no code yet)
 - **Date:** 2026-12-26
 - **Deciders:** project author
 - **Constitution touchpoints:** P2 (a descriptor is JSON except its validator, so descriptors can cross
@@ -11,7 +11,7 @@
 - **Related docs:** [`bake/overview`](../../site/content/docs/bake/overview.mdx) (the claim, :94-100),
   [`principles.md`](../../principles.md) :514-518, :538-543, :559-569, :589,
   [`guides/browser`](../../site/content/docs/guides/browser.mdx) (:47 and :80, public values and their
-  validation); prepares the decision of issue #50
+  validation); decides the question of issue #50
 - **Builds on:**
   - [ADR 0009](./0009-attestation-strictness.md) — relies on "`tessellum bake --check` in a
     zero-credential CI job" (:130-136). Unchanged here; D9 says who provides that job.
@@ -43,7 +43,7 @@ Three facts decide most of the answer.
 3. **The manifest is TypeScript with extensionless imports** (`overview` :20-22). Something has to
    resolve and transpile it, and that something reads files.
 
-### What a hostile import can do in the recommended mechanism
+### What a hostile import can do in the chosen mechanism
 
 Probed on 2026-12-26, on macOS arm64 only, with esbuild 0.28.1. The manifest and its imports were bundled in
 the parent process, then a child evaluated the bundle:
@@ -99,11 +99,13 @@ parent, or `--disable-sigusr1` (v22.14.0), stopped that. Neither helped when the
 `principles.md` :559-569 says the project defends against accidents and not against hostile code in the
 same process, and does not mention bake. Both cannot stand as they are.
 
-#### For the author: who is the adversary
+#### Decided: who is the adversary
+
+**A,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Option | What is protected, and by what | Cost |
 | --- | --- | --- |
-| **A (recommended): two threats, two owners** | *Mistakes* in the import closure: bake contains and reports them, in every command. *A hostile package*: the CI job protects itself by holding no credentials. Bake documents how and does not claim to stop the package | The word "boundary" moves from bake to the job, so everything rests on a job that only the consumer can configure. Two things make that harder: a private registry needs a token at install, and a fork's PR does not get the repository's variables (D9). The page is less impressive |
+| **A (chosen): two threats, two owners** | *Mistakes* in the import closure: bake contains and reports them, in every command. *A hostile package*: the CI job protects itself by holding no credentials. Bake documents how and does not claim to stop the package | The word "boundary" moves from bake to the job, so everything rests on a job that only the consumer can configure. Two things make that harder: a private registry needs a token at install, and a fork's PR does not get the repository's variables (D9). The page is less impressive |
 | B: bake defends against a hostile package | The environment, the checkout and the network, by bake | Not deliverable on Node 22 and 24 (table above). It needs an OS sandbox on each platform (D2) |
 | C: mistakes only, and the hostile package is not mentioned | As A, without the advice | The reader is not told about the case that costs most |
 
@@ -135,7 +137,7 @@ mistakes it is worth the same as anywhere. This is the main reason for option A.
 
 | Option | What it enforces | Known escapes | Cost |
 | --- | --- | --- | --- |
-| **A child process with an empty environment, under Node's permission model (recommended)** | Project reads, `node:fs` writes, programs, workers, addons. The secret env is not there to read | Network and the inspector of another process on 22 and 24; `node:sqlite` before 26.15.1; whatever Node calls out of scope | One process start, about 40 ms here; a bundler (D3); Node 22.13 or later |
+| **A child process with an empty environment, under Node's permission model (chosen)** | Project reads, `node:fs` writes, programs, workers, addons. The secret env is not there to read | Network and the inspector of another process on 22 and 24; `node:sqlite` before 26.15.1; whatever Node calls out of scope | One process start, about 40 ms here; a bundler (D3); Node 22.13 or later |
 | A worker with loader hooks | Which modules load | Hooks see imports and not calls. With `env: {}` and a hook refusing `node:fs`, the worker read `.env` through `process.getBuiltinModule("fs")` and the real env through `process.report` (22.24.0, 24.24.0) | Looks like isolation and shares the process |
 | `node:vm` | Nothing | `this.constructor.constructor("return process")()` returned the parent's env (22.24.0, 24.24.0) | A false claim |
 | Static analysis only | Third-party code never runs, which is the strongest answer here | None, for what it accepts | It cannot evaluate spreads and calls such as `z.string()` in general, and it cannot validate a public value (`browser` :80, P4). The manifest would become a data format |
@@ -146,18 +148,21 @@ mistakes it is worth the same as anywhere. This is the main reason for option A.
 supported version. It keeps the secret env away from code that only looks at `process.env`. It costs
 little. Isolation by the job is the stronger tool, and the two add up: D9 recommends it on top.
 
-#### For the author: a security boundary, or hygiene
+#### Decided: a security boundary, or hygiene
+
+**A,** by the author on 2026-12-27: Node 22.13 is the floor (D8), and the claim is hygiene.
+The other options are the alternatives considered.
 
 | Option | The claim | Consequence |
 | --- | --- | --- |
-| **A (recommended): hygiene, enforced** | "Bake contains mistakes. It is not a sandbox. Your CI job is the boundary." | True on 22, 24 and later. The mechanism ships all the same |
+| **A (chosen): hygiene, enforced** | "Bake contains mistakes. It is not a sandbox. Your CI job is the boundary." | True on 22, 24 and later. The mechanism ships all the same |
 | B: a boundary with named escapes | "A security boundary, except for…" | On 22 and 24 the exceptions are the network, `node:sqlite` and the debugger of *other* Node processes. Bake's own environment is not among them, except on Windows: elsewhere the listener of D4 closes that. The list is never complete, because Node does not treat a bypass by code already running in the process as a vulnerability |
 | C: hygiene, and drop the mechanism | "The manifest should not do I/O" | Nothing detects it. `overview` :96 goes away |
 | D: a higher Node floor for the CLI only, 26.15.1; the library's `engines` stay `>=22` | As A or B, and every action probed above is denied | Whoever runs bake, in CI or on a laptop, needs a Node released on 2026-12-17. The runner needs a version check, because `engines` only makes npm warn and D8's check passes on 24. Node still says that this is no boundary against hostile code, and an install script in the same job never meets it |
 
 **Why A and not D.** D enforces more, but the honest claim stays "not a sandbox", and every project on 22
 or 24 pays for it: it would need a second Node to bake. D9 recommends 26.15.1 for the check job, where it
-matters most. An author who wants the word "boundary" should take D with B's wording, not B alone.
+matters most. The word "boundary" would need D with B's wording, not B alone.
 
 **Waiting has a price.** Before the first release the higher floor costs nobody anything. After it,
 raising the floor breaks everyone who bakes on 22 or 24. The other direction is free: a floor that starts
@@ -204,14 +209,16 @@ at 26.15.1 can be lowered later without breaking a build.
   written in the manifest both came out as `unknown`. With every module imported, a lazy `import()` target
   and a `require()` target ran; with static imports only, neither did.
 
-#### For the author: where the bundler comes from (P6)
+#### Decided: where the bundler comes from (P6)
+
+**D,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Option | Gives | Costs |
 | --- | --- | --- |
 | A: an optional peer dependency, `esbuild`, which `bake` asks for by name when it is missing | One package to release. Nobody who only binds installs a bundler | The user installs and updates esbuild. It is at 0.x, where a minor may break, so the range is narrow and can clash with the version a project's Vite wants |
 | B: a normal dependency | Works out of the box, but for the approval below | P6's "zero runtime dependencies" becomes false for every consumer |
 | C: no bundler, Node's type stripping in the child | No package at all | The child can read the project (above), and TypeScript enums do not load by default |
-| **D (recommended): the CLI is a package of its own,** with esbuild as a normal dependency. The command is still `tessellum` | Nothing to choose: installing it brings the bundler version that bake was tested with. The library's `dependencies` stay empty. The CLI has its own `engines`, which D8 needs | It needs a name (next table). With only the library installed, `npx tessellum bake` fails with `could not determine executable to run` (npm 11.16.0). Two packages to release and keep in step. The bin planned for the library (`package.json`:36) goes, and `release.yml` publishes one package today |
+| **D (chosen): the CLI is a package of its own,** with esbuild as a normal dependency. The command is still `tessellum` | Nothing to choose: installing it brings the bundler version that bake was tested with. The library's `dependencies` stay empty. The CLI has its own `engines`, which D8 needs | It needs a name (next table). With only the library installed, `npx tessellum bake` fails with `could not determine executable to run` (npm 11.16.0). Two packages to release and keep in step. The bin planned for the library (`package.json`:36) goes, and `release.yml` publishes one package today |
 
 **Why D and not A.** Both keep P6 true, and both make someone who bakes install one more package. A leaves
 the bundler's version to the user. D leaves the cost with the project. The CLI takes the library as a peer
@@ -221,11 +228,13 @@ package matters more than that. The rest of this ADR is the same under both.
 **A cost of A, B and D alike:** pnpm 11 fails an install until the project allows each dependency's build
 script, and esbuild has one. So a pnpm user has to approve it once (from pnpm's documentation, not tried).
 
-#### For the author: what the CLI package is called (only under D)
+#### Decided: what the CLI package is called
+
+**`tessellum-cli`,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Name | Gives | Costs |
 | --- | --- | --- |
-| **`tessellum-cli` (recommended)** | Nothing to set up. It fits `tessellum scan` and any later command | Anyone can publish a similar name beside it |
+| **`tessellum-cli` (chosen)** | Nothing to set up. It fits `tessellum scan` and any later command | Anyone can publish a similar name beside it |
 | `@tessellum/cli` | Only the owner of the scope can publish under it, so later packages are recognisable | An npm organization `tessellum` has to be created first. The library itself stays outside the scope |
 | `tessellum-bake` | Says what most people install it for | Wrong once it also holds `tessellum scan` (ADR 0017) |
 
@@ -414,7 +423,7 @@ bake's process, under D3's rule on what it may read. One that executes the closu
 
 ### D11 — The replacement for `overview.mdx` :94-100 (#50)
 
-True for the options recommended above:
+True for the options chosen above:
 
 > ### The manifest is side-effect-free, and bake checks
 >
@@ -482,7 +491,7 @@ True for the options recommended above:
   goes when every supported version enforces the network and reports denials by itself.
 - **One more process per bake.** With the three validators in the closure, bundling and evaluating took
   0.3 to 3.6 s on a Mac at a load of 70 to 130; an idle machine was not measured.
-- **Pages that change on acceptance** (tracked in #50; none is changed here):
+- **Pages that change on acceptance** (tracked in #50; only the registry is changed here):
   - [`overview`](../../site/content/docs/bake/overview.mdx):94-100: D11.
   - [`tessera`](../../site/content/docs/concepts/tessera.mdx):83: "Bake can trust the manifest" becomes
     "bake can check the manifest".
@@ -495,7 +504,7 @@ True for the options recommended above:
     credential-free CI job, provided by the consumer (hostile code)".
   - `site/content/docs/principles.mdx`: regenerated, never edited.
   - [`ROADMAP`](../../ROADMAP.md):84-87 and :132-137: D10.
-  - Under option D of D3 also the plans for a bin in the library: `package.json`:36 and
+  - By D3 also the plans for a bin in the library: `package.json`:36 and
     `tsup.config.ts`:8-9.
   - [`decisions`](../../site/content/docs/reference/decisions.mdx): row 50.
 

@@ -1,6 +1,6 @@
 # ADR 0017 — The leak scan: input, rule and fixtures
 
-- **Status:** Proposed (2026-12-26; design phase — no code yet; awaiting author ratification)
+- **Status:** Accepted (2026-12-27; design phase — no code yet)
 - **Date:** 2026-12-26
 - **Deciders:** project author
 - **Constitution touchpoints:** P4 (validators are never introspected, so the scan cannot ask a schema
@@ -8,13 +8,13 @@
   allowed), P17 (the scan says what it cannot see)
 - **Related docs:** [`bake/leak-scan`](../../site/content/docs/bake/leak-scan.mdx),
   [`bake/overview`](../../site/content/docs/bake/overview.mdx),
-  [`principles.md`](../../principles.md) :591-602; prepares the decision of issue #51
+  [`principles.md`](../../principles.md) :591-602; decides the question of issue #51
 - **Builds on:**
   - [ADR 0013](./0013-identity-hash-and-wire-format.md) (Proposed) — a baked handle carries an identity
     string that ends in 32 hex characters. D7 compares the exact string, so another rendering changes
     nothing here.
-  - [ADR 0016](./0016-manifest-constrained-context.md) (Proposed) — who runs the manifest, and what the
-    check job holds. D1 says what changes here if the author picks another option there.
+  - [ADR 0016](./0016-manifest-constrained-context.md) (Accepted) — who runs the manifest, and what the
+    check job holds. D1 says what changes here if that ADR is changed later.
   - **ADR 0015** (pending) — the lockfile. D14 says what it must reserve.
 
 > Engineering decision record, kept apart from the published design site (which presents the
@@ -69,14 +69,16 @@ findings shape the rest.
 - **If `--check` stops early,** as ADR 0016 D6 does when the client target differs from the lockfile, it
   prints `leak scan: not run` and fails for the first reason.
 
-#### For the author: the command
+#### Decided: the command
+
+**D,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Option | Gives | Costs |
 | --- | --- | --- |
 | A: `bake --check` scans | One gate. It is the command that [`decisions`](../../site/content/docs/reference/decisions.mdx):334 names | `--check` needs a built client, so it can no longer run before the build. A release that builds again is covered only if the job that builds runs `--check` too, and with it the manifest. That is a new cost only where bake runs in another job |
 | B: a separate `tessellum scan <dir>`, and `--check` does not scan | It can run in the release job, on the exact files that ship. It does not execute the manifest and needs no value. The drift check stays fast and early | Forgetting it is silent, on pull requests too. `decisions` :334 has to name the new command |
 | C: `bake --check`, and the scan only with a flag | No new requirement on existing jobs | The default is a check without a scan, which reads as a clean one |
-| **D (recommended): A, and `tessellum scan <dir>` as well** | The gate of A, and B's scan for every job that builds again. It is one scan with two entry points | A second command to document. `--check` still needs a built client. A release that builds again and leaves out `scan` is silent |
+| **D (chosen): A, and `tessellum scan <dir>` as well** | The gate of A, and B's scan for every job that builds again. It is one scan with two entry points | A second command to document. `--check` still needs a built client. A release that builds again and leaves out `scan` is silent |
 
 **Why D.** A release that builds again must scan what it built. How that build gets its client module
 decides what `scan` is worth:
@@ -90,8 +92,8 @@ decides what `scan` is worth:
 - **The scanned artifact is always the one deployed.** A is enough here too.
 
 So D still follows, but only from the first case: in the setup that ADR 0016 advises, A leaves the build
-that ships unscanned, or runs the manifest next to the credentials. An author who expects only the other
-two cases should take A. Adding `scan` later breaks nobody.
+that ships unscanned, or runs the manifest next to the credentials. For the other two cases alone, A would
+have been enough.
 
 **What `tessellum scan` needs.** Nothing from the manifest:
 
@@ -113,7 +115,7 @@ an earlier step or as an artifact of another job. None of these is a credential.
 **Where it runs.** The scan parses files and executes nothing, so it runs in bake's own process (ADR 0016
 D10).
 
-**If the author picks another option in ADR 0016,** the rule stays the same. With its D1, option B (bake
+**If ADR 0016 is changed later,** the rule stays the same. With its D1, option B (bake
 defends against a hostile package), the client build moves to a job of its own, because it runs plugins,
 and the check job receives its output. If its D9 changes, so does the list of what the job needs.
 
@@ -266,13 +268,15 @@ no such column.
 **Weighed: judge the pieces between `_` and `-` as well.** Long words before a key dilute its rate (D13).
 Judging each piece would cut the misses for prefixed and dashed keys to 2 to 3%, for 10 more findings in
 the 16 libraries and none in the three apps. It came up after the tables were made and is not in the
-rule; the author can add it at ratification.
+rule; the author can still add it.
 
-#### For the author: how many false positives may fail a build
+#### Decided: how many false positives may fail a build
+
+**A,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Option | What it costs in the sample | What it misses |
 | --- | --- | --- |
-| **A (recommended): fail on what no installed package contains** (D8), and print how many strings that exempted (D12) | Directus: 3 findings to waive in 23 MB. The test app: 0, of about 250 candidates. **No figure for n8n and Flowise** | A secret that an installed package contains too. The count shows that something was exempted, not what |
+| **A (chosen): fail on what no installed package contains** (D8), and print how many strings that exempted (D12) | Directus: 3 findings to waive in 23 MB. The test app: 0, of about 250 candidates. **No figure for n8n and Flowise** | A secret that an installed package contains too. The count shows that something was exempted, not what |
 | B: fail on every candidate | Directus: 50. The test app: about 250, all from dependencies | Nothing more than D13 lists |
 | C: as A, but UUIDs are counted and do not fail | Helps an app that uses UUIDs as ids: they are 190 of n8n's 287 and 50 of Flowise's 103 | Services that issue UUIDs as keys |
 | D: report, never fail | Nothing | The gate. `decisions` :334 asks for a failing build |
@@ -280,12 +284,14 @@ rule; the author can add it at ratification.
 **A's figure rests on little:** one published app and one made for the test. Directus's three are two
 generated ids in its source and `accessTokenExpiry-1e4`. None of the apps uses Next.js Server Actions,
 whose ids no waiver can match by default (next table). The private-package hole of D8 is A's alone. A is
-still the recommendation: under B the test app alone needs about 250 waivers for other people's code, and
+still the choice: under B the test app alone needs about 250 waivers for other people's code, and
 the gate gets switched off. A costs reading `node_modules`, and only when a candidate is left: 16 s for
 210 MB here, on a loaded Mac. If the first adopters' own code is full of UUIDs, move to C; that breaks
 nobody.
 
-#### For the author: Next.js Server Actions
+#### Decided: Next.js Server Actions
+
+**B,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 A client that calls a Server Action holds its id, 42 hex characters. Next.js hashes the id from a key, the
 action's file and its name. It makes that key at random, unless one is set in the environment or one less
@@ -297,7 +303,7 @@ at.
 | Option | Gives | Costs |
 | --- | --- | --- |
 | A: accept it in v1 | Nothing to build or explain beyond "not supported yet" | Such an app cannot use the gate, and switches it off |
-| **B (recommended): document a workaround in v1** | The ids stay the same, so one waiver per action works until its file, name or parameters change. Set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for every build that is scanned, or keep `.next/cache` between builds | The key is a secret: Next.js also encrypts with it what an action closes over. So the client is built in a job of its own, not in the credential-free check job. A kept cache gives new ids after 14 days at most. An app with many actions writes many waivers |
+| **B (chosen): document a workaround in v1** | The ids stay the same, so one waiver per action works until its file, name or parameters change. Set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for every build that is scanned, or keep `.next/cache` between builds | The key is a secret: Next.js also encrypts with it what an action closes over. So the client is built in a job of its own, not in the credential-free check job. A kept cache gives new ids after 14 days at most. An app with many actions writes many waivers |
 | C: exempt the first argument of `createServerReference("…")` when it is 42 hex characters, after a real build has been looked at | Such an app needs no waivers | A key of that shape in that place is never found, and the rule has to follow Next.js's output |
 
 **Why B.** It needs no new rule and hides nothing. C can be added later without breaking anyone, because
@@ -501,7 +507,7 @@ It also flags some ordinary names: `decodeUtf8ToBase64UrlString2` has a rate of 
 - **The numbers rest on 16 libraries and three apps.** Changing them later can turn a green build red, so
   it is a breaking change of the CLI.
 - **Findings are harder to read** without context. The source position makes up for part of it.
-- **Pages that change on acceptance** (tracked in #51; none is changed here):
+- **Pages that change on acceptance** (tracked in #51; only registry row 51 is changed here):
   - **Sample manifests that need `clientAssets`:** `leak-scan` :43-48, `overview` :24-29 and :82-91,
     `browser` :56-60 and :173-177, `api` :430-435,
     [`library-authors`](../../site/content/docs/guides/library-authors.mdx):217-222 and

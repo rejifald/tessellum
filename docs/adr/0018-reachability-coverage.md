@@ -1,6 +1,6 @@
 # ADR 0018 — The coverage report: client entries that nothing in the built client uses
 
-- **Status:** Proposed (2026-12-26; design phase — no code yet; awaiting author ratification)
+- **Status:** Accepted (2026-12-27; design phase — no code yet)
 - **Date:** 2026-12-26
 - **Deciders:** project author
 - **Constitution touchpoints:** P13 (bake is the only channel that inlines client config, and the
@@ -8,14 +8,14 @@
   printed)
 - **Related docs:** [`bake/overview`](../../site/content/docs/bake/overview.mdx) (:207),
   [`reference/non-goals`](../../site/content/docs/reference/non-goals.mdx) (:194-208),
-  [`principles.md`](../../principles.md) (:493-499, :575); prepares the decision of issue #52
+  [`principles.md`](../../principles.md) (:493-499, :575); decides the question of issue #52
 - **Builds on:**
   - [ADR 0003](./0003-client-read-api-and-bake-staleness.md) (Accepted) — client code reads through
     baked handles. That closed most of what this report was for (D1).
-  - [ADR 0016](./0016-manifest-constrained-context.md) (Proposed) — who executes the manifest, and
+  - [ADR 0016](./0016-manifest-constrained-context.md) (Accepted) — who executes the manifest, and
     where an analysis may run.
-  - [ADR 0017](./0017-leak-scan.md) (Proposed) — `bake --check` reads the built client. That is this
-    ADR's input. D10 says what changes if the author picks another option in either.
+  - [ADR 0017](./0017-leak-scan.md) (Accepted) — `bake --check` reads the built client. That is this
+    ADR's input. D10 says what changes if either is changed later.
 
 > Engineering decision record, kept apart from the published design site (which presents the
 > library "as if it existed"). Records *why* and what it costs, not the final reference prose.
@@ -84,18 +84,20 @@ entry inside it is public and attested before this report runs.
 
 ### D2 — Keep, narrow or drop (#52)
 
-#### For the author: does the report exist
+#### Decided: does the report exist
+
+**A,** by the author on 2026-12-27. The other options are the alternatives considered.
 
 | Option | What it gives | What it costs |
 | --- | --- | --- |
-| **A (recommended): narrow it** to "client entries not found in the built client" | The one case that D1 leaves. No new manifest field, no parser, no module resolution: a text search in files that ADR 0017 already reads | It can be wrong (D6). It needs a built client. The spec loses a line of its defence stack, which that line did not deserve |
+| **A (chosen): narrow it** to "client entries not found in the built client" | The one case that D1 leaves. No new manifest field, no parser, no module resolution: a text search in files that ADR 0017 already reads | It can be wrong (D6). It needs a built client. The spec loses a line of its defence stack, which that line did not deserve |
 | B: define the full report: a walk of the import graph from client entries, in both directions | A finding with a source file and a line. The same list of entries could feed the two lints (D9) | A `clientEntries` field, a parser and a resolver. It was wrong more often in the probe (D3), and one direction repeats the compiler |
 | C: drop it from v0.1 | Nothing to build or explain. The manifest and the lockfile's diff stay the only artifacts | Unused public values ship unnoticed. This can be added later without breaking anyone |
 
-A and C differ little, and C is a sound choice. A is recommended because the reading is already paid for
-and every entry it named in the probe app was one that the client did not use. If the author rejects ADR
-0017's scan of the built client, C is the answer. C drops the note, not the rules of D4: ADR 0017 D2 fails
-the check by them, so they stay and move into that ADR.
+A and C differ little, and C is a sound choice. A was chosen because the reading is already paid for and
+every entry it named in the probe app was one that the client did not use. Without ADR 0017's scan of the
+built client, C would be the answer. C drops the note, not the rules of D4: ADR 0017 D2 fails the check by
+them, so they would stay and move into that ADR.
 
 **The name goes.** "Coverage" promises completeness. The output and the pages say "unused client entries".
 
@@ -273,7 +275,7 @@ descriptors under other names, and in the probe the package's descriptors and it
 client output of all three bundlers. Rule 2 of D4 rests on that being so. If it changes, D4 has to be
 read again.
 
-### D10 — If the author picks another option in ADR 0016 or 0017
+### D10 — If ADR 0016 or 0017 is changed later
 
 | There | Here |
 | --- | --- |
@@ -310,7 +312,7 @@ none. The probe found zero with all three bundlers, while the values were there.
 - **A standing note.** A value in the client target that only server code reads is reported on every run,
   with no way to silence it.
 - **Results differ a little between bundlers** (D6).
-- **Pages that change on acceptance** (tracked in #52; none is changed here):
+- **Pages that change on acceptance** (tracked in #52; only the registry is changed here):
   - [`overview`](../../site/content/docs/bake/overview.mdx):207: the row goes. :173-187: D6's text and
     D7's sample. :76: D8's term. The table at :106-114 stays as it is.
   - [`non-goals`](../../site/content/docs/reference/non-goals.mdx):201-208 and :221: one direction, in the
