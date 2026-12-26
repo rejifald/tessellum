@@ -67,10 +67,11 @@ describe("an atomic setMany within the limit", () => {
     expect(batchSizes(store)).toEqual([3]);
   });
 
-  it("persists nothing when one compare-and-set misses", async () => {
+  // Every position: a store that applies entries in order tears only on a later miss.
+  it.each([0, 1, 2])("persists nothing when entry %i misses its compare-and-set", async (miss) => {
     const store = smallStore();
-    const stale = entries.map((entry) =>
-      entry.key === DISCRIMINANT ? { ...entry, ifVersion: 0 } : entry,
+    const stale = entries.map((entry, index) =>
+      index === miss ? { ...entry, ifVersion: 7 } : entry,
     );
 
     await expect(setMany(store, stale)).rejects.toThrow(WriteConflictError);

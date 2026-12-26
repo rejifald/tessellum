@@ -37,7 +37,9 @@ async function readChunked(
 
 /**
  * Reads `keys` as one generation (D3): a single `read()` when they fit a batch, otherwise a
- * chunked read that stands only if a second pass finds no version moved.
+ * chunked read that stands only if a second pass finds no version moved. The single `read()` is
+ * enough only for a provider that declares `consistentReads`, as this model's store would: its
+ * `read()` is one cut. For any other provider D3 asks for the second pass even then.
  *
  * @throws {CoherenceError} when a member moved on every attempt.
  */

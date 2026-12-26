@@ -1,4 +1,3 @@
-/// <reference types="node" />
 /** The trap: the same dev check, with the descriptors imported statically. */
 import { assertFresh } from "./assert-fresh";
 import "./baked-entry";

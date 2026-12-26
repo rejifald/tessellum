@@ -1,4 +1,3 @@
-/// <reference types="node" />
 /**
  * ADR 0003's bundle measurement: the baked client path ships no validator, a static descriptor
  * import does. Sizes are printed with the versions they hold for, not pinned.

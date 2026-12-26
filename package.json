@@ -53,7 +53,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit --project src/spikes",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
