@@ -127,6 +127,36 @@ emits a named warning naming the risk and the one-line fix. It is a **dev-mode**
 dev-only branch ADR 0003 uses for the client hash check) and is stripped from production builds —
 a warning that fires on every prod boot is a warning nobody reads.
 
+> **Note (2026-12-26): "dev mode" is an explicit `bind` option, `dev`.** The project author decided
+> on 2026-12-25 that the composition root tells the library it is a dev bind, the same way it says
+> `attest`. The author left the option's name open; this note picks `dev`. It replaces two
+> statements in the paragraph above: the pointer to ADR 0003's dev-only branch, and "stripped from
+> production builds". The rest of D3 stands.
+>
+> - **The switch.** `dev?: boolean`, default **`false`**, on every `bind` door. The library reads no
+>   `NODE_ENV` and no other ambient string to set it. It is a bind-site option, never a descriptor
+>   field, so it is not part of identity.
+> - **What it governs.** Every behavior of `bind()` and its bindings that the spec calls "dev",
+>   including this warning, the warnings for `freshness: "live"` on an env source and for two
+>   identities over one raw key, the deep freeze of validated outputs, and whether
+>   `debugUnsafeErrors` is allowed.
+> - **What refuses `debugUnsafeErrors`.** The absence of `dev: true` on the same bind. The refusal
+>   depends on that option alone, never on an ambient string, so a root that says nothing gets the
+>   refusal. The library cannot tell that a root is in production: one that ships `dev: true` there
+>   has allowed the escape.
+> - **What it does not change.** D1 and D2: the digest check runs, or not, exactly as they say,
+>   whatever `dev` is.
+> - **What it costs.** A root that forgets `dev: true` gets no warning and no deep freeze, and
+>   nothing tells it so; D4's "the dev warning catches it locally" holds only for a root that sets
+>   it. The dev-only code stays in the bundle and counts against P6's size budgets.
+> - **Rejected.** Package `exports` conditions (still ambient, set in resolver configuration, and two
+>   builds per entry point); reading `NODE_ENV` (narrows this ADR's hard constraint); no dev mode at
+>   all (the freeze is then paid in production or dropped, and D3's warning has nowhere to live).
+>
+> Two dev checks are not `bind` behaviors, and this note does not touch them: the staleness check in
+> the client module that bake generates (ADR 0003 owns it), and the opt-in registry that warns when
+> a second distinct hash is constructed for one key (`principles.md`).
+
 ### D4 — The honest boundary, stated in the docs
 
 Because servers are opt-in, **manifest-invisible wiring on a server is possible by default**. The

@@ -121,7 +121,7 @@ const logLevel = tessera({
   schema: z.enum(["debug", "info", "warn", "error"]),
   exposure: "public",
   default: "info",
-  freshness: "live", // meaningless for a workerd env source — emits a dev-mode warning
+  freshness: "live", // meaningless for a workerd env source — a warning under `dev: true`
 });
 
 const live = bind([logLevel], { env });

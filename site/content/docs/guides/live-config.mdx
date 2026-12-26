@@ -30,7 +30,7 @@ const logLevel = tessera({
   exposure: "public",
   freshness: "live",
   sources: [{ env: "LOG_LEVEL" }],
-  // dev-mode warning: "live" on an env source is a no-op on Node —
+  // warning under `dev: true`: "live" on an env source is a no-op on Node —
   // a running process's environment never changes. Use a file source.
 });
 ```
@@ -368,7 +368,7 @@ Stated plainly, because every guarantee has a boundary:
 
 - **No push, no subscriptions.** Freshness is poll-on-read only. There is no `watch()`, `onChange`, or event stream, and there never will be a background loop in core. For provider-backed values (SSM- or Vault-style impls wired with `provider()` under the async-capable `tessellum/async` bind), `refresh(live)` is the explicit re-pull: it returns a *new* pinned `Snapshot`, all-or-nothing on partial source failure (opt-in `partial: "keep-old"`), single-flight coalesced.
 - **No construction-time magic.** Objects that consume a value once (pools, SDK clients) capture it forever; the `epoch()`-keyed rebuild above is the pattern, not an optional nicety.
-- **No live env vars.** OS process environments don't change; on Kubernetes that path is a pod restart. `live` plus an env source is a dev-mode warning, not a capability.
-- **No live on workerd.** The Workers `env` bag is fixed per deployment; `live` is a no-op there (dev warning).
+- **No live env vars.** OS process environments don't change; on Kubernetes that path is a pod restart. `live` plus an env source is a warning under `dev: true`, not a capability.
+- **No live on workerd.** The Workers `env` bag is fixed per deployment; `live` is a no-op there (a warning under `dev: true`).
 - **No help against `subPath`.** The library reads what the kubelet writes. A `subPath` mount is frozen at container start, and no amount of polling revives it.
 - **Not a feature-flag system.** No targeting, no percentage rollouts, no per-user evaluation — that's a flag service's job, and a declared non-goal here.
