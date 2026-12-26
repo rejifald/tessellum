@@ -242,8 +242,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   the remediation (an async provider entry — the binding becomes an `AsyncBinding` — or a sync validator).
 - **Shared mutable validated output.** Memoization hands every caller the same object; one
   caller's `hosts.pop()` corrupts config for the whole process. *Rule:* validated outputs
-  are contractually immutable — deep-frozen in dev builds, documented as frozen in prod;
-  validators must be pure functions of the raw string.
+  are contractually immutable — deep-frozen when the bind sets `dev: true`, documented as
+  frozen otherwise; validators must be pure functions of the raw string.
 - **Defaults that bypass validation.** A `default` that never passes through the schema
   explodes months later on the one path that uses it. *Rule:* defaults are validated at
   bind exactly like sourced values; there is no privileged path.
@@ -310,7 +310,7 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   production. *Rule:* the docs and the pitch say "live = poll-on-read of a **re-readable**
   source (files, providers)"; the real-world channel is k8s volume-mounted
   ConfigMaps/Secrets (updated in place via the `..data` symlink swap — note `subPath`
-  mounts never update); `live` on an env source draws a dev-mode warning.
+  mounts never update); `live` on an env source draws a warning under `dev: true`.
 - **Torn config.** Two reads of a live pair (DB host + password rotated together) inside
   one request can observe different generations — first fetch hits the old host, the audit
   write hits the new one. *Rule:* per-request pinning (`binding.snapshot()` in middleware)

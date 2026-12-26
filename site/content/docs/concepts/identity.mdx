@@ -167,10 +167,10 @@ const queueCfg = bind(queueTesserae);
 // No conflict. No registry, no ambient state, no meeting point.
 ```
 
-If both land in **one** binding, each stays independently readable — `unwrap()` is identity-addressed, so each descriptor resolves its own contract — but dev mode warns, because two contracts over one raw key is usually version drift you have not noticed yet:
+If both land in **one** binding, each stays independently readable — `unwrap()` is identity-addressed, so each descriptor resolves its own contract — but a bind that sets `dev: true` warns, because two contracts over one raw key is usually version drift you have not noticed yet:
 
 ```ts
-const cfg = bind([...httpTesserae, ...queueTesserae]);
+const cfg = bind([...httpTesserae, ...queueTesserae], { dev: true });
 // [tessellum] dev warning: duplicate key "TIMEOUT_MS" bound under two identities
 //   tesserav1:xxh128:0d11… and tesserav1:xxh128:77aa…
 ```
