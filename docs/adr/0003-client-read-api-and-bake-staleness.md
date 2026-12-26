@@ -33,7 +33,8 @@ payload" (principles §1) — shipped `zod` and every client schema anyway. The 
 also **violates the design's own client-graph lint** ("no `*.tesserae.ts` reachable from a
 client entry", bake defense stack / conditional.mdx cost note).
 
-An empirical bundle test (esbuild `--bundle --minify`, `scratchpad/bundle/`) quantified it:
+An empirical bundle test (esbuild `--bundle --minify`; structure now checked by
+[`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts)) quantified it:
 
 | client entry | minified | gzip | zod present? |
 | --- | --- | --- | --- |
@@ -72,7 +73,7 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    hash check for fast local feedback ("you changed a schema, re-bake"). It must be emitted
    so a prod build strips it entirely: the descriptor is reached only through a **dynamic
    import inside a `NODE_ENV !== "production"` branch** (or a separate dev module), never a
-   static import. Proven (`scratchpad/bundle/`): the dynamic-import prod bundle is **414 B
+   static import. Proven ([`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts)): the dynamic-import prod bundle is **414 B
    gzip with zod absent**, and the dev build code-splits the descriptor + zod into a lazily
    loaded chunk. A **static** descriptor import does *not* strip — it retains ~65 KB of zod in
    prod (the trap this clause exists to prevent).
