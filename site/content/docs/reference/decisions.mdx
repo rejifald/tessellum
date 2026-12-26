@@ -24,12 +24,12 @@ These findings are sequenced by milestone in **[ROADMAP.md](https://github.com/r
 
 | # | Question | Milestone | Status / current lean |
 | --- | --- | --- | --- |
-| 42 | Identity hash implementation & timing | A | **Proposed — [ADR 0013](https://github.com/rejifald/tessellum/blob/main/docs/adr/0013-identity-hash-and-wire-format.md)**: vendored xxh128 + a scoped JCS encoder, computed lazily and `WeakMap`-memoized off the frozen descriptor, one canonicalizer shared with bake; measured size delta owed at implementation |
-| 41 | Identity rendering & digest width | A | **Proposed — ADR 0013**: one rendered form `` `<scheme>:xxh128:<32-hex>` ``; the `` `<scheme>v1\|…` `` form is hash-preimage-only |
+| 42 | Identity hash implementation & timing | A | **Proposed — [ADR 0013](https://github.com/rejifald/tessellum/blob/main/docs/adr/0013-identity-hash-and-wire-format.md)**: vendored xxh128 + a scoped JCS encoder, computed lazily and `WeakMap`-memoized off the frozen descriptor, one canonicalizer shared with bake; every eager bind uses it, in a validation cache keyed on (identity, schema instance, raw); the size delta is unmeasured and owed by the PR that lands `identityOf()` |
+| 41 | Identity rendering & digest width | A | **Proposed — ADR 0013**: one rendered form `` `<scheme>v1:xxh128:<32-hex>` ``; the `` `<scheme>v1\|…` `` form is hash-preimage-only; XXH3-128 with seed 0 over UTF-8, printed big-endian, with two test vectors |
 | 43 | `sources` vs `refs` field name | A | **Proposed — ADR 0013**: `sources`, input and wire alike |
 | 54 | `schemaId` mechanism | A | **Proposed — ADR 0013**: the explicit `version` or absent; no introspective fingerprint (P4); the `std1\|…` hash is struck; P4's ladder reference qualified to StitchAPI's ADR 0004 |
-| 55 | `Provenance` shape | A | **Proposed — ADR 0013**: one shape — `{ source, resolvedKey, version? }` |
-| 44 | `$when` relation wire shape | A | **Proposed — ADR 0013** (format reserved); the `when()` runtime defers to v0.2 (ADR 0012) |
+| 55 | `Provenance` shape | A | **Proposed — ADR 0013**: one shape, the author's pick of two; recommended: `{ tessera, identity, resolved, version?, value }` with a tagged `resolved`, over the flat `{ source, resolvedKey, version? }` |
+| 44 | `$when` relation wire shape | A | **Proposed — ADR 0013** (format reserved, with a preimage for every relation kind); the exposure of a `when()` condition is the author's pick, recommended: public for `equals` and `in`; the `when()` runtime defers to v0.2 (ADR 0012) |
 | 45 | Error-class contract | A | Open → ADR 0014: base class + structural brand + stable `code` + cross-realm detection predicate; and what the zero-import baked shim throws |
 | 46 | One scenario, two errors | A | Open → ADR 0014: reconcile `AmbiguousTesseraMembershipError` vs `DuplicateWiringError` |
 | 49 | Wiring-digest mechanics | B | Open → ADR 0015: the preimage, each side's comparand, and missing-lockfile behavior |
