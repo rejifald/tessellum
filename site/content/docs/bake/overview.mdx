@@ -115,7 +115,7 @@ One `tessellum bake` run produces, per the manifest:
 
 ### The client module: literals plus a zero-import shim
 
-The client artifact contains public literal values, a lightweight **handle** per tessera (key + identity hash + a phantom `Tessera<V>` type, no schema), and an inlined shim of roughly thirty lines. It imports **nothing** at runtime — not even `tessellum` — so the baked path is genuinely zero-runtime-dependency (measured: ~0.4 KB gzip; importing a real descriptor for the `unwrap()` key instead would pull in ~65 KB of `zod`). Client code imports the handles from the baked module, never the real descriptor; the shim carries the `Scope` brand, so library code typed `Scope<ConfigOf<typeof widgetTesserae>>` accepts it unchanged (the handle's `Tessera<V>` type flows through `import type`, erased at build):
+The client artifact contains public literal values, a lightweight **handle** per tessera (key + identity hash + a phantom `Tessera<V>` type, no schema), and an inlined shim of roughly thirty lines. It imports **nothing** at runtime — not even `tessellum` — so the baked path is genuinely zero-runtime-dependency. The client artifact contains no validator code. Importing a real descriptor for the `unwrap()` key instead would add the validator; how much that costs depends on the bundler, the validator and the import style. Client code imports the handles from the baked module, never the real descriptor; the shim carries the `Scope` brand, so library code typed `Scope<ConfigOf<typeof widgetTesserae>>` accepts it unchanged (the handle's `Tessera<V>` type flows through `import type`, erased at build):
 
 ```ts
 // Client code. Path and export shape shown are illustrative of the generated output.

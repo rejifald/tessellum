@@ -40,6 +40,25 @@ An empirical bundle test (esbuild `--bundle --minify`, `scratchpad/bundle/`) qua
 | imports the real descriptor | 328,078 B | 65,401 B | `ZodError`, `invalid_type`, `too_small` |
 | imports a baked handle | 565 B | **393 B** | **none — fully absent** |
 
+> **Note (2026-12-26): these sizes hold for one setup only.** Re-measured on 2026-12-25 with
+> hand-written stand-ins (two schemas: `z.string().url()` and `z.enum([...])`; Node 24, gzip at
+> the default level):
+>
+> | setup | descriptor path, min / gzip | baked handles, min / gzip |
+> | --- | --- | --- |
+> | esbuild 0.28.0, zod 4.4.3, `import { z }` | 327,441 / 65,090 B | 459 / 301 B |
+> | Vite 8.0.16, zod 4.4.3 | 49,219 / 13,388 B | 454 / 295 B |
+> | Vite 7.3.6, zod 4.4.3 | 50,377 / 13,751 B | 463 / 303 B |
+> | webpack 5.106.2, zod 4.4.3 | 49,689 / 13,301 B | 485 / 314 B |
+> | esbuild 0.28.0, zod 3.25.76 | 59,829 / 14,300 B | not measured |
+>
+> With esbuild and zod 4.4.3, parsing the same two schemas took 64,972 B gzip with
+> `import { z }` and 16,252 B with `import * as z`. So the descriptor figure above reproduces
+> with esbuild, but the ~166× multiplier is not portable: it depends on the bundler, the
+> validator and how it is imported. The decision is unaffected, since a baked client contains
+> no validator code. No committed test reproduces these numbers yet
+> ([#59](https://github.com/rejifald/tessellum/issues/59)).
+
 Identical runtime output. The descriptor path is ~166× larger gzip, entirely from `zod`.
 
 The tension is structural: a **runtime** `StaleBakeError` requires the client to reference
