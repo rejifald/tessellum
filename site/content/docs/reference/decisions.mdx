@@ -30,8 +30,8 @@ These findings are sequenced by milestone in **[ROADMAP.md](https://github.com/r
 | 54 | `schemaId` mechanism | A | **Proposed — ADR 0013**: the explicit `version` or absent; no introspective fingerprint (P4); the `std1\|…` hash is struck; P4's ladder reference qualified to StitchAPI's ADR 0004 |
 | 55 | `Provenance` shape | A | **Proposed — ADR 0013**: one shape, the author's pick of two; recommended: `{ tessera, identity, resolved, version?, value }` with a tagged `resolved`, over the flat `{ source, resolvedKey, version? }` |
 | 44 | `$when` relation wire shape | A | **Proposed — ADR 0013** (format reserved, with a preimage for every relation kind); the exposure of a `when()` condition is the author's pick, recommended: public for `equals` and `in`; the `when()` runtime defers to v0.2 (ADR 0012) |
-| 45 | Error-class contract | A | Open → ADR 0014: base class + structural brand + stable `code` + cross-realm detection predicate; and what the zero-import baked shim throws |
-| 46 | One scenario, two errors | A | Open → ADR 0014: reconcile `AmbiguousTesseraMembershipError` vs `DuplicateWiringError` |
+| 45 | Error-class contract | A | **Proposed — [ADR 0014](https://github.com/rejifald/tessellum/blob/main/docs/adr/0014-error-contract.md)**: a structural brand `"~tessellumError"`, `code` equal to the error's name, and one predicate, `isConfigError`; both generated modules inline a constructor that imports nothing, and the client one throws only `NotInScopeError`; whether to export classes is the author's pick, recommended: none |
+| 46 | One scenario, two errors | A | **Proposed — ADR 0014**: `DuplicateWiringError` for every double entry; one name per scenario, and one table of every code; the author picks three (one descriptor in two branches, two descriptors under one key, a secret in a browser) |
 | 49 | Wiring-digest mechanics | B | Open → ADR 0015: the preimage, each side's comparand, and missing-lockfile behavior |
 | 47 | `config.manifest.lock.json` schema | B | Open → ADR 0015 |
 | 48 | Lockfile vs `manifest.json` in bake output | B | Open → ADR 0015 |
