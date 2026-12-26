@@ -105,7 +105,8 @@ One `tessellum bake` run produces, per the manifest:
 
 | Artifact | Contents |
 | --- | --- |
-| Client module (per `client` target) | Public literal values + per-tessera **handles** (key + identity, no schema) + an inlined snapshot shim (~30 lines) |
+| Client module (per `client` target) | Public literal values + per-tessera **handles** (key + identity, no schema) + an inlined snapshot shim (~30 lines). No dev check |
+| Dev staleness check, `config.baked.dev.ts` (per `client` target) | Imports the real descriptors and compares each identity hash with the one recorded at bake time. Opt-in: it runs only if the app imports it |
 | Server wiring module (optional, per `server` target) | Key *names* + dynamic env access + a **presence check** at boot — never values, never schemas |
 | Runtime-config JSON Schema (when tesserae route to a runtime-injected document) | Names + types for the per-environment `/config.json`, so the deploy pipeline validates it before serving — never values |
 | `.env.example` | Every key, its `doc` text, defaults for public tesserae, blanks for secrets |
@@ -124,7 +125,15 @@ import { config, apiBaseUrl } from "./config.baked"; // handle, not descriptor
 const url = config.unwrap(apiBaseUrl); // sync, typed
 ```
 
-Staleness — a dependency whose tessera schema changed after you baked — is caught in **production** at **build time**: `tessellum bake --check` re-derives every artifact and fails CI on the drift. That gate is load-bearing, because the client imports handles rather than the upgraded descriptor, so there is nothing to hash-check at runtime in prod. In **dev**, the generated module additionally runs an automatic hash check for fast local "re-bake" feedback; it is stripped from prod builds — reached only via a dynamic import in a `NODE_ENV`-gated branch, so the prod bundle keeps zero dependencies (a static descriptor import would re-ship zod). See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
+Staleness — a dependency whose tessera schema changed after you baked — is caught in **production** at **build time**: `tessellum bake --check` re-derives every artifact and fails CI on the drift. That gate is load-bearing, because the client imports handles rather than the upgraded descriptor, so there is nothing to hash-check at runtime in prod. The client module, `config.baked.ts`, contains no dev check and no reference to a descriptor.
+
+For **dev** feedback, bake also emits `config.baked.dev.ts`. The check is opt-in: your app imports that file behind its bundler's dev flag. With Vite:
+
+```ts
+if (import.meta.env.DEV) void import("./config.baked.dev");
+```
+
+Other bundlers use their own flag. The check reports a stale bake when the dev module loads, not at `unwrap()`. It does not run in `vite build --mode development`, where `import.meta.env.DEV` is false. A bundler that replaces the flag drops the import from a production build; one that keeps it emits the descriptors and the validator as a separate chunk. See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
 
 ### The server wiring module: presence checks, names, never values — and never static access
 
@@ -203,7 +212,7 @@ No single mechanism below is claimed sufficient. Each layer is listed with what 
 | Secret-name bake gate | Refuses a client-target tessera whose declared key or effective source name matches the secret-suffix denylist even at `exposure: "public"` (`SecretNameInClientTargetError`); escapable only per-name in the manifest | A secret *not* named like one — names are a heuristic; `exposure` remains the real gate, and low-suffix names ("8080"-style) are the leak scan's and structural layers' job |
 | Generated-module-only delivery | One road into the bundle; no runtime env reads on the client path | A developer hand-writing `process.env.X` in client code anyway (next layer's job) |
 | No-secret-sources browser entry | The universal `tessellum` entry contains no secret-capable sources, by construction | Values inlined by other means, e.g. a misconfigured define pass |
-| AST lint | Bans raw `process.env` / `import.meta.env` reads in client-designated code | Only what it parses — computed or obfuscated access, and generated code it never sees |
+| AST lint | Bans raw `process.env` / `import.meta.env` reads in client-designated code, except the bundler's own dev flag around the import of `config.baked.dev.ts` | Only what it parses — computed or obfuscated access, and generated code it never sees |
 | Coverage report | Diffs manifest vs client-reachable tesserae; flags tesserae read by client code but absent from the target | Config that never became a tessera at all |
 | Allowlist leak scan | Flags any high-entropy string in emitted assets — including sourcemaps and decompressed `.gz`/`.br` — that is not a registered public value; catches hand-rolled non-tessera secrets and accidental define-inlining; needs zero secret material in CI; findings never print values | Low-entropy values ("8080" is unscannable — bake warns explicitly and structural controls carry it); SSR request-time payloads, which are out of build-time scope and are closed instead by the runtime serialization guard on `Snapshot` |
 
