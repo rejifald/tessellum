@@ -105,7 +105,7 @@ the project's own ship-gate before there is a demo to judge.
 
 | Issue | What it closes | Output |
 | --- | --- | --- |
-| [#58](https://github.com/rejifald/tessellum/issues/58) | Internal seams: pipeline order, source-injection, scope table, cache/epoch | Recorded (ADR or `docs/`) |
+| [#58](https://github.com/rejifald/tessellum/issues/58) | Internal seams: pipeline order, source-injection, scope table, cache/epoch | Recorded in [`docs/architecture.md`](docs/architecture.md) |
 | [#59](https://github.com/rejifald/tessellum/issues/59) | Lost spikes re-created as committed tests | Tests in-repo |
 | [#57](https://github.com/rejifald/tessellum/issues/57) | Per-feature size budgets (P6) exist and are enforced | `.size-limit.json` + README table |
 | [#60](https://github.com/rejifald/tessellum/issues/60) | §12 proof-gate demo: repo shape, unpublished-build consumption, CI, rubric | [Plan and rubric](docs/proof-gate.md); the `demo/` folder and its CI job come with the build |
