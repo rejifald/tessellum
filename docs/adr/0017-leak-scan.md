@@ -73,14 +73,25 @@ findings shape the rest.
 
 | Option | Gives | Costs |
 | --- | --- | --- |
-| A: `bake --check` scans | One gate. It is the command that [`decisions`](../../site/content/docs/reference/decisions.mdx):334 names | `--check` needs a built client, so it can no longer run before the build. A release that builds again is covered only if it runs `--check` too, and with it the manifest, in the job that holds credentials. ADR 0016 D9 advises against that |
-| B: a separate `tessellum scan <dir>`, and `--check` does not scan | It can run in the release job, on the exact files that ship, without executing the manifest. The drift check stays fast and early | Forgetting it is silent, on pull requests too. `decisions` :334 has to name the new command |
+| A: `bake --check` scans | One gate. It is the command that [`decisions`](../../site/content/docs/reference/decisions.mdx):334 names | `--check` needs a built client, so it can no longer run before the build. A release that builds again is covered only if the job that builds runs `--check` too, and with it the manifest. That is a new cost only where bake runs in another job |
+| B: a separate `tessellum scan <dir>`, and `--check` does not scan | It can run in the release job, on the exact files that ship. It does not execute the manifest and needs no value. The drift check stays fast and early | Forgetting it is silent, on pull requests too. `decisions` :334 has to name the new command |
 | C: `bake --check`, and the scan only with a flag | No new requirement on existing jobs | The default is a check without a scan, which reads as a clean one |
 | **D (recommended): A, and `tessellum scan <dir>` as well** | The gate of A, and B's scan for every job that builds again. It is one scan with two entry points | A second command to document. `--check` still needs a built client. A release that builds again and leaves out `scan` is silent |
 
-**Why D.** Rebuilding for each environment is the documented default ([ADR
-0008](./0008-env-varying-public-values.md) D1). Under A alone, the check job sees one of those builds. If
-the scanned artifact is always the one deployed, A is enough.
+**Why D.** A release that builds again must scan what it built. How that build gets its client module
+decides what `scan` is worth:
+
+- **Bake runs in a job of its own and passes the module on,** or the release uses the committed module.
+  ADR 0016 D1 advises the first where the release job holds credentials. Here A would bring the
+  manifest, with every package it imports, back into that job. `scan` does not. This is the case for D.
+- **Bake, build and scan share one job.** That is the documented default, `tessellum bake` once per
+  environment in the promote step ([ADR 0008](./0008-env-varying-public-values.md) D1). The manifest has
+  run in that job already, so `--check` after the build costs no more trust, and **A is enough**.
+- **The scanned artifact is always the one deployed.** A is enough here too.
+
+So D still follows, but only from the first case: in the setup that ADR 0016 advises, A leaves the build
+that ships unscanned, or runs the manifest next to the credentials. An author who expects only the other
+two cases should take A. Adding `scan` later breaks nobody.
 
 **What `tessellum scan` needs.** Nothing from the manifest:
 
@@ -133,7 +144,7 @@ visible:
 | --- | --- |
 | Every key is put together at run time | write one out in full, or import one handle |
 | Only server code reads the entries | take them out of `targets.client` |
-| Another build uses them | add its directory to `clientAssets` |
+| Another build uses them | for `--check`, add its directory to `clientAssets`. `tessellum scan` does not read that field: give it a directory that holds both builds. A client that shows no entry cannot be scanned alone |
 
 **Limit.** The scan cannot tell that `dist` is older than the source. A handle from an older bake is an
 unknown hash, so it is normally a finding; other stale code is scanned as it is. With an empty client
@@ -160,16 +171,19 @@ attributes, regular expressions and object keys. A parser would need a grammar p
 the comment that holds the old key.
 
 1. **Decode** the escapes of D6. One that stands for anything but printable ASCII, such as `\n` or
-   `\u00e9`, ends the run.
+   `\u00e9`, becomes a space, which ends the run. A backslash before any other character gives that
+   character, so `\"` is a quote.
 2. **Remove** integrity hashes, and put the content of a data URI in its place (D8). Steps 1 and 2 apply
    to that content too, so an image inside an SVG is skipped like any other.
 3. **Take every run** of at least 20 characters.
 4. **Split the run at `/` and `+`, and judge each part** by D5. One part passes: that part is the
    candidate. Two or more: the whole run is.
-5. **No part passes:** judge the whole run, but only if it fills a quoted string or a word, after `=`
-   padding. Base64 uses `/` and `+`. Parts alone catch 54% of base64 keys of 16 bytes and 88% of 32 bytes
-   (20,000 samples each); with this step it is 93% and 99.8%. Without the quote condition, minified
-   arithmetic such as `maxReplayDuration+3e4` was flagged.
+5. **No part passes:** judge the whole run, but only if it fills a quoted string or a word. That means:
+   the character before it, and the character after it and after up to two `=`, are each a quote (`"` or
+   `'`), a backtick or white space. The two need not match. The start or end of a text does not count.
+   Base64 uses `/` and `+`. Parts alone catch 54% of base64 keys of 16 bytes and 88% of 32 bytes (20,000
+   samples each); with this step it is 93% and 99.8%. Without the condition, minified arithmetic such as
+   `maxReplayDuration+3e4` was flagged.
 6. **Trim** `+`, `/`, `_` and `-` from both ends.
 
 **Source maps:**
@@ -264,17 +278,36 @@ rule; the author can add it at ratification.
 | D: report, never fail | Nothing | The gate. `decisions` :334 asks for a failing build |
 
 **A's figure rests on little:** one published app and one made for the test. Directus's three are two
-generated ids in its source and `accessTokenExpiry-1e4`. Under every option a hash that changes with the
-build needs a new waiver each time (D8). The private-package hole of D8 is A's alone. A is still the
-recommendation: under B the test app alone needs about 250 waivers for other people's code, and the gate
-gets switched off. A costs reading `node_modules`, and only when a candidate is left: 16 s for 210 MB
-here, on a loaded Mac. If the first adopters' own code is full of UUIDs, move to C; that breaks nobody.
+generated ids in its source and `accessTokenExpiry-1e4`. None of the apps uses Next.js Server Actions,
+whose ids no waiver can match by default (next table). The private-package hole of D8 is A's alone. A is
+still the recommendation: under B the test app alone needs about 250 waivers for other people's code, and
+the gate gets switched off. A costs reading `node_modules`, and only when a candidate is left: 16 s for
+210 MB here, on a loaded Mac. If the first adopters' own code is full of UUIDs, move to C; that breaks
+nobody.
+
+#### For the author: Next.js Server Actions
+
+A client that calls a Server Action holds its id, 42 hex characters. Next.js hashes the id from a key, the
+action's file and its name. It makes that key at random, unless one is set in the environment or one less
+than 14 days old is in the build cache. **So in a clean checkout every build has new ids, and no waiver
+can match:** it has to be committed before the build that creates the string. Under options A to C above,
+the check stays red. This was read in Next.js's source and docs on 2026-12-26; no real build was looked
+at.
+
+| Option | Gives | Costs |
+| --- | --- | --- |
+| A: accept it in v1 | Nothing to build or explain beyond "not supported yet" | Such an app cannot use the gate, and switches it off |
+| **B (recommended): document a workaround in v1** | The ids stay the same, so one waiver per action works until its file, name or parameters change. Set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for every build that is scanned, or keep `.next/cache` between builds | The key is a secret: Next.js also encrypts with it what an action closes over. So the client is built in a job of its own, not in the credential-free check job. A kept cache gives new ids after 14 days at most. An app with many actions writes many waivers |
+| C: exempt the first argument of `createServerReference("…")` when it is 42 hex characters, after a real build has been looked at | Such an app needs no waivers | A key of that shape in that place is never found, and the rule has to follow Next.js's output |
+
+**Why B.** It needs no new rule and hides nothing. C can be added later without breaking anyone, because
+it only removes findings; taking it back would turn green builds red.
 
 ### D6 — Encodings (#51)
 
 | The whole secret as | Result |
 | --- | --- |
-| JavaScript escapes (`\x67`, `\u0067`, `\u{67}`) | decoded (D4, step 1), then judged |
+| JavaScript escapes (`\x67`, `\u0067`, `\u{67}`, `\"`) | decoded (D4, step 1), then judged |
 | Percent-encoding, HTML character references with a number | decoded (D4, step 1), then judged |
 | Base64 | not decoded, and caught as it stands: 98% for a base62 key of 32 |
 | Hex | not decoded. **Only 40%** for the same key, because hex of ASCII text is mostly digits |
@@ -310,11 +343,9 @@ need it, and a secret in hex by mistake is rare.
 
 - **Build names matter:** they are 2,239 of n8n's 2,526 candidates, mostly debug ids and CSS module
   classes. Vite's and esbuild's 8-character chunk hashes are below the length anyway.
-- **Other hashes that a build writes are findings.** Next.js puts the id of a Server Action, 42 hex
-  characters, into `createServerReference("…")`, and its docs say that the ids are periodically
-  recalculated between builds (both read in its source and docs, not in a build). A waiver then stops
-  matching, because its fingerprint is that of the old string. A pattern for it would exempt any key in
-  that place, on the strength of a format that was not checked in a build.
+- **Other hashes that a build writes are findings.** A waiver holds only as long as the string stays the
+  same: a hash of a file's content needs a new one when the file changes, and a hash that every build
+  makes anew can never be waived. The ids of Next.js Server Actions are the known case (D5).
 - **"Installed package"** means a file whose real path is inside a `node_modules` folder, in a package
   whose name no `package.json` of the workspace has. So the project's own packages never count, linked or
   copied. pnpm copies one that is `injected`; the probe did that, and the key in it was found.
@@ -465,6 +496,8 @@ It also flags some ordinary names: `decodeUtf8ToBase64UrlString2` has a rate of 
 - **`--check` needs the built client** and one new manifest field, and there is a second command. A job
   that ran it before the build has to be reordered.
 - **Some apps will need waivers.** An app with many ids of its own pays most (n8n in D5).
+- **A Next.js app that calls Server Actions from the client fails the check in a clean checkout,** until its
+  key or its build cache is kept (D5).
 - **The numbers rest on 16 libraries and three apps.** Changing them later can turn a green build red, so
   it is a breaking change of the CLI.
 - **Findings are harder to read** without context. The source position makes up for part of it.
@@ -484,6 +517,10 @@ It also flags some ordinary names: `decodeUtf8ToBase64UrlString2` has a rate of 
   - [`browser`](../../site/content/docs/guides/browser.mdx):75, :202, :204 and
     [`api`](../../site/content/docs/reference/api.mdx):439-441: plain `bake` does not scan, and
     `tessellum scan` exists.
+  - **The passages on re-baking per environment:** `browser` :214 and :257, and
+    [`decisions`](../../site/content/docs/reference/decisions.mdx):99. Each such build is scanned before it
+    ships: with `bake --check` in the same job, or with `tessellum scan` where the job did not bake. ADR
+    0008 is accepted and is not edited.
   - [`secrets`](../../site/content/docs/concepts/secrets.mdx):458-459, :493-495 and
     [`index`](../../site/content/docs/index.mdx):98-99: "every emitted asset" becomes "every text asset",
     and "entropy" becomes "random-looking".

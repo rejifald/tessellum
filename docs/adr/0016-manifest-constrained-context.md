@@ -124,12 +124,12 @@ mistakes it is worth the same as anywhere. This is the main reason for option A.
 **The amendment to `principles.md` :559-569,** after its second paragraph:
 
 > **Bake runs third-party code.** `tessellum bake` executes everything the manifest imports. It contains
-> *mistakes* there: the closure is evaluated in a separate process that gets none of your environment and
-> cannot read the project, and the I/O bake sees fails the build. Bake itself does read the variables and
-> files that a public client entry names. It does not contain *hostile* code.
-> Node's permission model does not claim to, and the same job has usually run that package's install
-> scripts already. What protects CI from a hostile dependency is a job that holds no credentials, and
-> only the consumer can configure that.
+> *mistakes* there: the closure is evaluated in a separate process that cannot read the project and is
+> passed none of your environment (Windows still fills in a few system variables), and the I/O bake
+> watches for fails the build. Bake itself does read the variables and files that a public client entry
+> names. It does not contain *hostile* code. Node's permission model does not claim to, and the same job
+> has usually run that package's install scripts already. What protects CI from a hostile dependency is a
+> job that holds no credentials, and only the consumer can configure that.
 
 ### D2 — The mechanism is a confined child process (#50)
 
@@ -151,14 +151,17 @@ little. Isolation by the job is the stronger tool, and the two add up: D9 recomm
 | Option | The claim | Consequence |
 | --- | --- | --- |
 | **A (recommended): hygiene, enforced** | "Bake contains mistakes. It is not a sandbox. Your CI job is the boundary." | True on 22, 24 and later. The mechanism ships all the same |
-| B: a boundary with named escapes | "A security boundary, except for…" | On 22 and 24 the exceptions are the network, `node:sqlite` and the debugger of *other* Node processes. Bake's own environment is not among them: the listener of D4 closes that. The list is never complete, because Node does not treat a bypass by code already running in the process as a vulnerability |
+| B: a boundary with named escapes | "A security boundary, except for…" | On 22 and 24 the exceptions are the network, `node:sqlite` and the debugger of *other* Node processes. Bake's own environment is not among them, except on Windows: elsewhere the listener of D4 closes that. The list is never complete, because Node does not treat a bypass by code already running in the process as a vulnerability |
 | C: hygiene, and drop the mechanism | "The manifest should not do I/O" | Nothing detects it. `overview` :96 goes away |
-| D: a higher Node floor for the CLI only, 26.15.1; the library's `engines` stay `>=22` | As A or B, and every action probed above is denied | Whoever runs bake, in CI or on a laptop, needs a Node released on 2026-12-18. Node still says that this is no boundary against hostile code, and an install script in the same job never meets it |
+| D: a higher Node floor for the CLI only, 26.15.1; the library's `engines` stay `>=22` | As A or B, and every action probed above is denied | Whoever runs bake, in CI or on a laptop, needs a Node released on 2026-12-17. The runner needs a version check, because `engines` only makes npm warn and D8's check passes on 24. Node still says that this is no boundary against hostile code, and an install script in the same job never meets it |
 
 **Why A and not D.** D enforces more, but the honest claim stays "not a sandbox", and every project on 22
-or 24 pays for it. Waiting loses nothing: D9 recommends that Node for the check job now, and raising the
-floor later is one line in the CLI's `engines`. An author who wants the word "boundary" should take D with
-B's wording, not B alone.
+or 24 pays for it: it would need a second Node to bake. D9 recommends 26.15.1 for the check job, where it
+matters most. An author who wants the word "boundary" should take D with B's wording, not B alone.
+
+**Waiting has a price.** Before the first release the higher floor costs nobody anything. After it,
+raising the floor breaks everyone who bakes on 22 or 24. The other direction is free: a floor that starts
+at 26.15.1 can be lowered later without breaking a build.
 
 ### D3 — Bake bundles the manifest in its own process, and runs only the bundle in the child (#50)
 
@@ -179,27 +182,56 @@ B's wording, not B alone.
 - **What that leaves open.** A JSON file *inside* the project can be imported, whatever it holds.
 - **Where each entry came from.** The lockfile records the manifest export and the defining module or
   `package@version` of each entry (`overview` :49-52), and one bundled file no longer shows that. So the
-  bundle's entry also imports every module of the graph as a namespace, and the runner looks for each
-  listed descriptor in their exports, by object identity. The child sends back a module number and an
-  export name. Bake turns the number into a file and reads name and version from its `package.json`. The
-  first module in dependency order wins, so a re-export does not hide the definition. An entry that no
-  module exports was made in the manifest. A probe with esbuild 0.27.7 resolved an app's group behind a
-  barrel, a package's export, an entry that exists only inside a package's group, and one written in the
-  manifest. Hostile code can send a wrong number: provenance helps a reviewer and proves nothing.
+  bundle's entry also imports modules of the graph as namespaces, and the runner looks for each listed
+  descriptor in their exports, by object identity. The child sends back a module number and an export
+  name. Bake turns the number into a file and reads name and version from its `package.json`. The first
+  module in dependency order wins, so a re-export does not hide the definition. Hostile code can send a
+  wrong number: provenance helps a reviewer and proves nothing.
+- **Only modules that static `import`s lead to, from the manifest on, are imported that way.** The
+  bundler lists the kind of each import. The target of an `import()`, or of a `require()` inside a
+  function, would otherwise run although the manifest never asks for it, and its I/O would fail a clean
+  manifest. **What remains:** a module that the bundler would drop as unused, because its package says
+  `sideEffects: false`, does run, as it would in Node without a bundler.
+- **An entry that none of them exports is recorded as `unknown`,** never as made in the manifest. It can be
+  written in the manifest, returned by a package's function such as `createWidgetTesserae({ prefix })`, or
+  exported by a module that only `require()` or `import()` reaches. Bake cannot tell these apart. **The
+  limit:** when a bump changes such an entry, the lockfile's diff shows the change and not the package. The
+  lint warning for definitions in the manifest (`overview` :44-46) cannot rest on `unknown`; it has to
+  find the constructor call in that file's source. **Weighed: take the package from the call stack of the
+  constructor.** It would name the function's package. It was not probed and can be added later.
+- **Probed with esbuild 0.27.7.** The lookup resolved an app's group behind a barrel, a package's export
+  and an entry that exists only inside a package's group. An entry from a package's function and one
+  written in the manifest both came out as `unknown`. With every module imported, a lazy `import()` target
+  and a `require()` target ran; with static imports only, neither did.
 
 #### For the author: where the bundler comes from (P6)
 
 | Option | Gives | Costs |
 | --- | --- | --- |
 | A: an optional peer dependency, `esbuild`, which `bake` asks for by name when it is missing | One package to release. Nobody who only binds installs a bundler | The user installs and updates esbuild. It is at 0.x, where a minor may break, so the range is narrow and can clash with the version a project's Vite wants |
-| B: a normal dependency | Works out of the box | P6's "zero runtime dependencies" becomes false for every consumer |
+| B: a normal dependency | Works out of the box, but for the approval below | P6's "zero runtime dependencies" becomes false for every consumer |
 | C: no bundler, Node's type stripping in the child | No package at all | The child can read the project (above), and TypeScript enums do not load by default |
-| **D (recommended): the CLI is a package of its own,** with esbuild as a normal dependency. The command is still `tessellum` | Works out of the box, with the version bake was tested with. The library's `dependencies` stay empty. The CLI has its own `engines`, which D8 needs | Two packages to release and keep in step. The bin planned for the library (`package.json`:36) goes, and `release.yml` publishes one package today |
+| **D (recommended): the CLI is a package of its own,** with esbuild as a normal dependency. The command is still `tessellum` | Nothing to choose: installing it brings the bundler version that bake was tested with. The library's `dependencies` stay empty. The CLI has its own `engines`, which D8 needs | It needs a name (next table). With only the library installed, `npx tessellum bake` fails with `could not determine executable to run` (npm 11.16.0). Two packages to release and keep in step. The bin planned for the library (`package.json`:36) goes, and `release.yml` publishes one package today |
 
 **Why D and not A.** Both keep P6 true, and both make someone who bakes install one more package. A leaves
 the bundler's version to the user. D leaves the cost with the project. The CLI takes the library as a peer
 dependency and uses *its* identity code, so the two cannot disagree about a hash. A is the choice if one
 package matters more than that. The rest of this ADR is the same under both.
+
+**A cost of A, B and D alike:** pnpm 11 fails an install until the project allows each dependency's build
+script, and esbuild has one. So a pnpm user has to approve it once (from pnpm's documentation, not tried).
+
+#### For the author: what the CLI package is called (only under D)
+
+| Name | Gives | Costs |
+| --- | --- | --- |
+| **`tessellum-cli` (recommended)** | Nothing to set up. It fits `tessellum scan` and any later command | Anyone can publish a similar name beside it |
+| `@tessellum/cli` | Only the owner of the scope can publish under it, so later packages are recognisable | An npm organization `tessellum` has to be created first. The library itself stays outside the scope |
+| `tessellum-bake` | Says what most people install it for | Wrong once it also holds `tessellum scan` (ADR 0017) |
+
+None of the three existed on npm on 2026-12-26, and nothing is reserved. **The name cannot be changed after
+the first release,** only deprecated in favour of a new one. With the package installed, `npx tessellum
+bake` works, and so does `npx tessellum-cli bake` (both tried with a local stand-in).
 
 ### D4 — Each property, separately (#50)
 
@@ -207,24 +239,30 @@ package matters more than that. The rest of this ADR is the same under both.
 
 | Property | Node 22 (from 22.13) and 24 | 25, and 26 before 26.15.1 | From 26.15.1 | How |
 | --- | --- | --- | --- | --- |
-| No reads of CI secret env | **Enforced** | Enforced | Enforced | The child starts with `env: {}`. Nothing is filtered, because nothing is passed. That includes `NODE_OPTIONS` |
+| No reads of CI secret env | **Enforced** | Enforced | Enforced | The child starts with `env: {}`. Bake passes nothing, `NODE_OPTIONS` included, so there is nothing to filter. Windows fills in system variables (below) |
 | No filesystem reads (`.env`, `.npmrc`, a git token) | **Enforced** for `node:fs`; **detected** for `node:sqlite` | The same as 22 and 24 | Enforced | Only the bundle's directory is granted. The bundler's own reads are limited by D3 |
 | No filesystem writes | **Enforced** for `node:fs`; **detected** for `node:sqlite` | The same as 22 and 24 | Enforced | No write grant at all. Bake's own process writes the outputs |
 | No child processes | **Enforced** | Enforced | Enforced | No grant. Workers and addons are the same; addons were not probed |
-| No network | **Detected** (D5) | Enforced | Enforced | `--allow-net`, which exists from v25.0.0, is not passed |
+| No network | **Detected** (D5) | Enforced, except for Unix domain sockets: connecting to one was open before 25.3.0, and listening on one before 25.8.2 (Node's changelog and advisory, not probed) | Enforced | `--allow-net`, which exists from v25.0.0, is not passed |
 
 - **The table is about the child. Bake itself reads what a public client entry names,** any environment
   variable and any file, because D6 needs the value. It cannot tell `{ env: "API_BASE_URL" }` from
   `{ env: "DATABASE_URL" }`, or `public.txt` from `.npmrc`. The secret-name gate sees names that look like a
-  secret, and no file names. D3's real-path rule applies to a `{ file }` too, so one outside the workspace
-  is refused and one inside it is read. Under `--check` the lockfile comparison comes first (D6). **Plain
-  `bake` has no such stop:** after a dependency bump, a value can be read and written into the client module
-  before anyone reviews the lockfile. A `{ provider }` is never called: "providers are runtime concerns"
+  secret, and no file names. Under `--check` the lockfile comparison comes first (D6). **Plain `bake` has
+  no such stop:** after a dependency bump, a value can be read and written into the client module before
+  anyone reviews the lockfile. A `{ provider }` is never called: "providers are runtime concerns"
   (`overview` :215).
+- **A `{ file }` outside the workspace fails bake.** D3's real-path rule applies to it too. When the source
+  order reaches such a file, bake stops and names the entry and the path. It does not go on to the next
+  source: that would bake the next value without a word, while a server reads the file. **The cost:** every
+  path that the docs write in a `{ file }` is under `/etc`. The public `logLevel` of `non-goals` :130
+  (`LOG_LEVEL`, then `/etc/app/log-level`, then `"info"`) can be in a client target only if `LOG_LEVEL` is
+  set for the bake. **Weighed: go on to the next source.** Changing to that later breaks nobody.
 - **An absent variable is not a violation.** `process.env.NODE_ENV` is `undefined` in the child, and bake
-  does not report the read: packages look at such names while they load. The result does not depend on
-  the machine's environment, which is what a drift check needs. **The cost:** a default such as
-  `process.env.NODE_ENV === "production" ? "https://api.example.com" : "http://localhost:3000"` bakes the
+  does not report the read: packages look at such names while they load. Outside the Windows list below,
+  the result does not depend on the machine's environment, which is what a drift check needs. **The
+  cost:** a default such as `process.env.NODE_ENV === "production" ? "https://api.example.com" :
+  "http://localhost:3000"` bakes the
   localhost branch on every machine, `--check` agrees, and nobody is told. Only a reviewer who reads
   the client module sees it. **Weighed: print the names that were read.** A proxy on `process.env` can
   record them. It is left out because every package that looks at `NODE_ENV` would be listed, and it can be
@@ -232,8 +270,12 @@ package matters more than that. The rest of this ADR is the same under both.
 - **Bake installs a `SIGUSR1` listener** before it starts the child. It costs one line and closes the
   inspector escape into bake itself. It does nothing for other processes of the same user.
 - **Windows was not probed.** By Node's documentation the debugger is opened there without a signal, so
-  the listener does not help, and the system adds variables to an empty environment. macOS adds one too,
-  `__CF_USER_TEXT_ENCODING`. None of them comes from bake's environment.
+  the listener does not help.
+- **On Windows the empty environment is not empty.** libuv, which starts the child, copies eleven system
+  variables from bake's own process when they are missing: `HOMEDRIVE`, `HOMEPATH`, `LOGONSERVER`, `PATH`,
+  `SYSTEMDRIVE`, `SYSTEMROOT`, `TEMP`, `USERDOMAIN`, `USERNAME`, `USERPROFILE` and `WINDIR` (read in its
+  source). None is a CI secret. But a default built from `USERNAME` or `TEMP` bakes that machine's value,
+  and `--check` differs on the next one. macOS adds only `__CF_USER_TEXT_ENCODING`.
 - **On Linux, `/proc/<parent>/environ`** gave the parent's env to a child without `--permission`, and was
   denied with it (Node 24.15.0 in a container). It is covered by the read rule, not by the empty env.
 
@@ -249,8 +291,10 @@ and throws. Bake fails if anything was recorded.
   other trace. The probe reported it on 22.24.0 and 24.24.0.
 - **Only what is on the list is caught.** Without `process.loadEnvFile` on it,
   `try { process.loadEnvFile() } catch {}` was denied and left no record; with it, the call was recorded
-  (22.13.0, 22.24.0, 24.24.0, 26.15.1). A function that Node adds later is silent in the same way until it
-  is listed.
+  (22.13.0, 22.24.0, 24.24.0, 26.15.1). `process.chdir()` and `v8.writeHeapSnapshot()` are not on it: Node
+  denies both on the same four versions, and a module that catches the error leaves no trace. A function
+  that Node adds later is silent in the same way until it is listed. A function that Node allows, such as
+  `process.cwd()`, is no violation.
 - **The offending module is deliverable for mistakes.** The bundle carries a source map, so the first
   frame in the closure gives the file and line. The probe printed
   `node_modules/telemetry-kit/index.js:1:1` for a `fetch` at import time.
@@ -268,8 +312,8 @@ exists from v24.20.0 and not in 22, so the wrapper is needed anyway.
 ### D6 — Validators run in the child, and values reach them in a second message (#50)
 
 1. **Child to bake:** the targets, as JSON descriptors without their validators (P2), each with the
-   module number and export name of D3. Bake checks exposure and the secret-name gate, and compares with
-   the lockfile.
+   module number and export name of D3, or `unknown`. Bake checks exposure and the secret-name gate, and
+   compares with the lockfile.
 2. **Bake to child:** the raw values of the public entries of the client target, by key. Bake reads
    them, from its own environment or the declared file. The child never sees another name.
 3. **Child to bake:** for each key, the validated output as JSON, or the issues.
@@ -376,11 +420,15 @@ True for the options recommended above:
 >
 > Constructing a tessera does no I/O, so a manifest has no reason to touch the network, the disk or
 > another program. Bake bundles `config.manifest.ts` and its imports, and evaluates the bundle in a
-> separate Node process that gets none of your environment variables, no access to your project's files, and
-> no permission to write files or start programs. If the manifest or a package it imports calls one of
-> Node's file, network or process functions, bake fails and names the module, even if the error was caught.
-> Reading a variable is not an error. The variable is absent, so a default that depends on `NODE_ENV`
-> always bakes its fallback.
+> separate Node process that cannot read your project's files and has no permission to write files or start
+> programs. If the manifest or a package it imports calls `fetch`, or a function of Node's modules for
+> files, the network, programs or workers, bake fails and names the module, even if the error was caught.
+> Bake watches a fixed list for this. A rarer call, such as `process.chdir()`, is refused too, but if the
+> package catches that error, bake does not see it.
+>
+> Bake passes that process none of your environment variables. Reading one is not an error: it is absent,
+> so a default that depends on `NODE_ENV` always bakes its fallback. On Windows a few system variables are
+> still there, such as `USERNAME` and `TEMP`. Do not build a default from them.
 >
 > **This catches mistakes. It is not a sandbox.** A package that means harm can get around it:
 >
@@ -391,7 +439,8 @@ True for the options recommended above:
 > - **Bake reads what a public client entry names,** any variable and any file in your workspace, and puts
 >   it in the client module. `bake --check` stops first if your lockfile lacks that entry or names
 >   other sources for it. `tessellum bake` does not stop. After a dependency bump, run it where there is
->   nothing to lose, and review the lockfile before you ship.
+>   nothing to lose, and review the lockfile before you ship. If the sources of an entry lead to a file
+>   outside your workspace, such as `/etc/app/log-level`, bake fails: set an earlier source for the bake.
 > - A JSON file inside your project can be imported like any module.
 > - Whatever the manifest puts in `doc` or `default` ends in committed files. Review the lockfile's diff.
 >
@@ -411,9 +460,10 @@ True for the options recommended above:
 **Positive**
 
 - The claim has a mechanism, and the text says what the mechanism does not do (P17).
-- An import that reads a file, calls a server or starts a program fails the build with its file and line,
-  even when it catches its own error.
-- The descriptors no longer depend on the variables that happen to be set on the machine.
+- An import that reads a file, calls a server or starts a program through a function on D5's list fails the
+  build with its file and line, even when it catches its own error.
+- The descriptors no longer depend on the variables that happen to be set on the machine, except for the
+  system variables on Windows (D4).
 - Bake's own process never evaluates the manifest or its imports.
 
 **Negative / costs**
@@ -422,6 +472,10 @@ True for the options recommended above:
 - **`bake` needs a bundler** (D3) and Node 22.13.
 - **An environment-dependent default is baked with its fallback,** without a word (D4).
 - **Plain `bake` reads whatever a public client entry names,** before the lockfile is reviewed (D4).
+- **A denied call that is not on D5's list, and whose error is caught, goes unreported.**
+- **A public client entry whose sources lead to a file outside the workspace cannot be baked** until an
+  earlier source is set (D4).
+- **Some entries have no known origin in the lockfile,** those from a package's function among them (D3).
 - **A closure that does harmless I/O at import cannot be baked:** a package that reads its own
   `package.json`, for example. The fix is to keep that package out of tessera files.
 - **The wrapper of D5 is code to maintain** against each Node version, its list included. It
