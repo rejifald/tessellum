@@ -35,7 +35,7 @@ These findings are sequenced by milestone in **[ROADMAP.md](https://github.com/r
 | 49 | Wiring-digest mechanics | B | Open → ADR 0015: the preimage, each side's comparand, and missing-lockfile behavior |
 | 47 | `config.manifest.lock.json` schema | B | Open → ADR 0015 |
 | 48 | Lockfile vs `manifest.json` in bake output | B | Open → ADR 0015 |
-| 50 | Manifest "constrained context" mechanism | B | Open → ADR 0016: name a real mechanism or downgrade the claim (P17) |
+| 50 | Manifest "constrained context" mechanism | B | **Proposed — [ADR 0016](https://github.com/rejifald/tessellum/blob/main/docs/adr/0016-manifest-constrained-context.md)**: a child process with an empty environment under Node's permission model, which contains mistakes and names the module; it is not a sandbox, so the boundary against a hostile package is a CI job without credentials; the threat model and that wording are the author's pick |
 | 51 | Leak-scan spec | B | Open → ADR 0017: entropy measure, thresholds, and pass/fail fixtures |
 | 52 | Client-reachable tessera set | B | Open → ADR 0018: what computes it |
 | 53 | Bake JSON-Schema emission vs P4 | B | Open → ADR 0019: declare document types on the tessera, or drop the artifact |
