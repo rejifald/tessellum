@@ -159,7 +159,8 @@ The three bundlers agreed on every row.
   is imported.
 - **The all-tesserae module** still defeats the report
   ([`tessera`](../../site/content/docs/concepts/tessera.mdx):197). A bundler keeps a group as a whole, so
-  if client code reaches such a module, every key is in the output and nothing is reported. The last row is the small version of that.
+  if client code reaches such a module, every key is in the output and nothing is reported. The last row is
+  the small version of that.
 - **What it needs from the generated module:** a handle is a plain object that a bundler can drop, and an
   identity appears nowhere else in that module. ADR 0003's handle and ADR 0017 D2 already assume it.
 
