@@ -52,8 +52,9 @@ discriminant flipped to `adyen` with its branch values missing, so every replica
 read (`smtp`-with-no-host, in the pitfall's words). That is the torn durable state the atomic
 promise exists to prevent, re-entering through the chunking back door.
 
-A throwaway spike (`scratchpad/spike_17_atomic_setmany.mjs`, Node, no deps, integer version
-counters — 15/15 checks) modeled it end to end:
+A throwaway spike (Node, no deps, integer version counters — 15/15 checks; never committed, its
+results are now checked by
+[`atomic-set-many.test.ts`](../../src/spikes/atomic-set-many/atomic-set-many.test.ts)) modeled it end to end:
 
 - A 5-entry atomic `setMany` on a `maxWriteBatch: 3` provider chunks `[3][2]`; a crash between the
   two transactions leaves the store durably **torn** —
