@@ -76,9 +76,9 @@ consumers 1, 2 and 5, then the client build with `tessellum bake --check`, then 
 ### Proving the planted leak
 
 `demo/leak/planted.ts` and `demo/leak/near-miss.ts` each hold one string, taken verbatim from the
-fixtures ADR 0017 will fix ([#71](https://github.com/rejifald/tessellum/issues/71)). The client is
-built once with each, and nothing else differs. The build puts the fixture in a chunk of its own
-that keeps its name (`planted-<hash>.js`), because the scan reports emitted assets, not sources.
+two fixtures of [ADR 0017](adr/0017-leak-scan.md), D13. The client is built once with each, and
+nothing else differs. The build puts the fixture in a chunk of its own that keeps its name
+(`planted-<hash>.js`), because the scan reports emitted assets, not sources.
 
 1. **Near miss:** `tessellum bake --check` must exit 0. This also shows that the setup has no
    drift, so the next failure can only come from the plant.
@@ -97,8 +97,8 @@ grep -Eq '\[high-entropy\].*/planted-[^/]*\.js:' report.txt ||
 A crash exits non-zero too, but prints no finding, so it does not count as a catch, even if its
 stack trace names the file. The step was tried against a stub CLI: it passed on a catch, and
 failed on a miss, a crash naming the file, drift, and a finding in another file. The pattern
-follows the report shown in [Leak scan](../site/content/docs/bake/leak-scan.mdx); if ADR 0017
-changes that format, the pattern changes with it.
+follows the report shown in [Leak scan](../site/content/docs/bake/leak-scan.mdx). D12 of ADR 0017
+keeps the format of that line.
 
 ## The rubric
 

@@ -286,7 +286,7 @@ live.unwrap(tiers);
 
 **Layer: build (`bake --check`), plus an opt-in dev-mode runtime check.** A stale bake is a client artifact generated before a dependency changed a tessera's schema (`version` bumped, a source added). The **production** catch is at build time: `tessellum bake --check` re-derives every artifact and fails CI on the drift. It is load-bearing, because client code imports lightweight handles from the baked module — not the upgraded descriptor — so in prod there is no runtime descriptor to compare against ([ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md)).
 
-For **dev** feedback, bake also emits `config.baked.dev.ts`. It loads the current descriptors, compares each against the hash recorded at bake time and throws on skew. `config.baked.ts` has no dev check: the app imports the dev module behind its bundler's dev flag (the Vite one is shown; other bundlers use their own):
+For **dev** feedback, bake also emits `config.baked.dev.ts`. It loads the current descriptors whose origin bake knows ([the limit](/docs/bake/overview#the-client-module-literals-plus-a-zero-import-shim)), compares each against the hash recorded at bake time and throws on skew. `config.baked.ts` has no dev check: the app imports the dev module behind its bundler's dev flag (the Vite one is shown; other bundlers use their own):
 
 ```ts
 if (import.meta.env.DEV) void import("./config.baked.dev");

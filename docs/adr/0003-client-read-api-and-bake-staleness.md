@@ -57,8 +57,10 @@ An empirical bundle test (esbuild `--bundle --minify`; structure now checked by
 > `import { z }` and 16,252 B with `import * as z`. So the descriptor figure above reproduces
 > with esbuild, but the ~166× multiplier is not portable: it depends on the bundler, the
 > validator and how it is imported. The decision is unaffected, since a baked client contains
-> no validator code. No committed test reproduces these numbers yet
-> ([#59](https://github.com/rejifald/tessellum/issues/59)).
+> no validator code. The committed
+> [`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts) checks with
+> esbuild which bundles contain the validator. It prints the sizes it measures and compares them
+> with none of the figures here.
 
 Identical runtime output. The descriptor path is ~166× larger gzip, entirely from `zod`.
 
@@ -125,6 +127,21 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    >
    > Where `process.env` is kept, the browser throws `ReferenceError` when the config module
    > loads. No committed test reproduces this table.
+
+   > **Note (2026-12-28): with esbuild, the trap depends on the app's `package.json`.** If it says
+   > `"sideEffects": false`, esbuild also drops a *static* descriptor import that production code
+   > does not use. Checked on 2026-12-28 with esbuild 0.28.1 and zod 4.6.7 (`--bundle --minify`,
+   > `NODE_ENV` defined as `"production"`), on a client that reads a baked value and passes statically
+   > imported descriptors to the check inside the `NODE_ENV` branch:
+   >
+   > | `sideEffects` in the app's `package.json` | gzip | zod present? |
+   > | --- | --- | --- |
+   > | not set, or `true` | 93,207 B | yes |
+   > | `false` | 292 B | no |
+   >
+   > The rule stands, here and in the Consequences below: bake emits one module for every app and
+   > cannot rely on that field. A descriptor that production code uses as an `unwrap()` key keeps
+   > zod under every setting. `client-bundle.test.ts` covers the row where the field is `true`.
 
 ## Options considered
 

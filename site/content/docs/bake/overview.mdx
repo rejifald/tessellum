@@ -106,7 +106,7 @@ One `tessellum bake` run produces, per the manifest:
 | Artifact | Contents |
 | --- | --- |
 | Client module (per `client` target) | Public literal values + per-tessera **handles** (key + identity, no schema) + an inlined snapshot shim (~30 lines). No dev check |
-| Dev staleness check, `config.baked.dev.ts` (per `client` target) | Imports the real descriptors and compares each identity hash with the one recorded at bake time. Opt-in: it runs only if the app imports it |
+| Dev staleness check, `config.baked.dev.ts` (per `client` target) | Imports the real descriptors whose origin bake knows and compares each identity hash with the one recorded at bake time. Opt-in: it runs only if the app imports it |
 | Server wiring module (optional, per `server` target) | Key *names* + dynamic env access + a **presence check** at boot — never values, never schemas |
 | Runtime-config JSON Schema (when tesserae route to a runtime-injected document) | Names + types for the per-environment `/config.json`, so the deploy pipeline validates it before serving — never values |
 | `.env.example` | Every key, its `doc` text, defaults for public tesserae, blanks for secrets |
@@ -133,7 +133,7 @@ For **dev** feedback, bake also emits `config.baked.dev.ts`. The check is opt-in
 if (import.meta.env.DEV) void import("./config.baked.dev");
 ```
 
-Other bundlers use their own flag. The check reports a stale bake when the dev module loads, not at `unwrap()`. It does not run in `vite build --mode development`, where `import.meta.env.DEV` is false. A bundler that replaces the flag drops the import from a production build; one that keeps it emits the descriptors and the validator as a separate chunk. See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
+Other bundlers use their own flag. The check reports a stale bake when the dev module loads, not at `unwrap()`. It does not run in `vite build --mode development`, where `import.meta.env.DEV` is false. A bundler that replaces the flag drops the import from a production build; one that keeps it emits the descriptors and the validator as a separate chunk. The check skips an entry whose origin bake records as `unknown`, such as one returned by a package's function: bake knows no module to import it from ([ADR 0016](https://github.com/rejifald/tessellum/blob/main/docs/adr/0016-manifest-constrained-context.md), D3). `bake --check` covers those entries too. See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
 
 ### The server wiring module: presence checks, names, never values — and never static access
 
