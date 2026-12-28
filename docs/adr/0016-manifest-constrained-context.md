@@ -413,9 +413,10 @@ that is one more reason for no credentials, and it does not change this decision
   It executes the same manifest. [`ROADMAP`](../../ROADMAP.md):132-137 files this ADR under
   client-bake, and :84-87 calls server-bake independent of it. Both change. D6's steps 2 and 3 arrive with
   client-bake. The release-scope fork (:139-150) decides when values cross, not whether the manifest runs.
-- **ADR 0015 must reserve nothing new.** D6 needs each entry's target and source refs in the *lockfile*.
-  `overview` :49-52 promises the source refs and D3's provenance already; the target is implied by "the
-  client-target delta". Whether bake was confined is not recorded: every run checks it again.
+- **ADR 0015 must let an entry's provenance be `unknown`** (D3), and must reserve nothing else. D6
+  needs each entry's target and source refs in the *lockfile*. `overview` :49-52 promises the source refs
+  and D3's provenance already; the target is implied by "the client-target delta". Whether bake was
+  confined is not recorded: every run checks it again.
 
 **For ADRs 0017 and 0018.** The closure is executed only in the child, by the runner of D5. Everything
 else in bake gets descriptors as JSON from D6, step 1. An analysis that only parses files may run in
@@ -492,7 +493,10 @@ True for the options chosen above:
 - **One more process per bake.** With the three validators in the closure, bundling and evaluating took
   0.3 to 3.6 s on a Mac at a load of 70 to 130; an idle machine was not measured.
 - **Pages that change on acceptance** (tracked in #50; only the registry is changed here):
-  - [`overview`](../../site/content/docs/bake/overview.mdx):94-100: D11.
+  - [`overview`](../../site/content/docs/bake/overview.mdx):94-100: D11. :44-46: the lint finds the
+    constructor call in the manifest's source (D3). :49-52: a contributor can be `unknown` (D3).
+  - `overview` :6-12 and the CLI section of [`api`](../../site/content/docs/reference/api.mdx):425-441: a
+    line that installs `tessellum-cli` (D3).
   - [`tessera`](../../site/content/docs/concepts/tessera.mdx):83: "Bake can trust the manifest" becomes
     "bake can check the manifest".
   - [`browser`](../../site/content/docs/guides/browser.mdx):52-53 and
@@ -524,4 +528,4 @@ True for the options chosen above:
 - **Not a change to ADR 0009.** Its zero-credential job stays the primary control.
 - **Not a rule for the runtime.** `bind()` runs in the app's own process, where `principles.md` :565-569
   already says what is not defended.
-- **Not the choice of a particular bundler.** D3 says what any of them must do. The probes used esbuild.
+- **Not a promise about the bundler's version or options.** D3 chooses esbuild and says what bake must refuse.

@@ -231,8 +231,9 @@ note: 2 client entries were not found in the built client
 ```
 
 - **Per entry:** its key, and who contributed it. The contributor is the lockfile's provenance
-  (`overview` :49-51), so ADR 0015 has nothing new to hold. No value is printed. Entries are sorted by
-  contributor, then key.
+  (`overview` :49-51), so ADR 0015 has nothing new to hold for this note. An entry whose origin bake cannot
+  tell (ADR 0016 D3) prints `unknown` there. No value is printed. Entries are sorted by contributor, then
+  key, with the `unknown` ones last.
 - **It is not an artifact.** The "What bake emits" table (`overview` :104-114) stays without it. The spec
   describes it in the section on `bake --check`.
 - **There is no machine-readable form.** Adding one later breaks nobody.
@@ -299,7 +300,8 @@ none. The probe found zero with all three bundlers, while the values were there.
 **Positive**
 
 - Every statement about the report has a mechanism, and the pages agree on direction and weight.
-- A public value that nobody reads becomes visible, with the package that brought it in.
+- A public value that nobody reads becomes visible, with the package that brought it in, unless its origin
+  is `unknown`.
 - The two secret gates no longer share a word with an analysis that can be wrong.
 - No new manifest field, dependency or file format.
 
