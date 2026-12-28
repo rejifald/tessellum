@@ -12,30 +12,40 @@ installs, the pass rule, and that §12 stands as written if v1 ships without cli
 ## Where it lives and what it installs
 
 The demo is a `demo/` folder in this repository, with its own `package.json`,
-`pnpm-workspace.yaml` and lockfile, like `site/`. It installs a tarball of the commit under test,
-so it goes through `exports` and `files` as a real consumer would. A separate repository was not
+`pnpm-workspace.yaml` and lockfile, like `site/`. It installs tarballs of the commit under test,
+so it goes through `exports` and `files` as a real consumer would. There are two: the library, and
+`tessellum-cli`, which holds the `tessellum` command
+([ADR 0016](./adr/0016-manifest-constrained-context.md) D3). A separate repository was not
 chosen: it needs a prerelease on npm or CI access across repositories.
 
 ```bash
 # from the repository root
 pnpm install --frozen-lockfile
 pnpm pack --out demo/tessellum.tgz   # prepack runs `pnpm build` first
+pnpm --filter tessellum-cli pack --out "$PWD/demo/tessellum-cli.tgz"
 cd demo
 pnpm install --frozen-lockfile       # third-party packages, from demo/pnpm-lock.yaml
-pnpm add ./tessellum.tgz             # the commit under test
+pnpm add ./tessellum.tgz ./tessellum-cli.tgz   # the commit under test
 ```
 
-- **The committed `demo/package.json` does not list `tessellum`.** A lockfile records the
+- **The second `pack` assumes that `tessellum-cli` is a workspace package of this repository.** It
+  does not exist yet.
+- **`demo/pnpm-workspace.yaml` allows esbuild's build script** (`allowBuilds`, `esbuild: true`).
+  esbuild comes with the CLI, and without that line `pnpm add` fails with
+  `ERR_PNPM_IGNORED_BUILDS`.
+- **The committed `demo/package.json` lists neither package.** A lockfile records a
   tarball's hash, so once the packed files change, `pnpm install --frozen-lockfile` fails with
-  `ERR_PNPM_TARBALL_INTEGRITY`. `pnpm add` writes the entry at run time. That edit is never
-  committed, and `demo/.gitignore` lists the tarball.
+  `ERR_PNPM_TARBALL_INTEGRITY`. `pnpm add` writes the entries at run time. That edit is never
+  committed, and `demo/.gitignore` lists the tarballs.
 - **`demo/` needs its own `vitest.config.ts`.** Without one, Vitest uses the root config, whose
   `include` matches nothing in the demo.
 - **Root tooling:** ESLint ignores `demo/`. Prettier does not, because the line count below
   depends on its formatting.
 
 These commands were run with pnpm 11.5.3 on 2026-12-26, on a copy of this repository with the
-placeholder library. The `tessellum bake` commands below cannot run until the CLI exists.
+placeholder library. The steps for `tessellum-cli` were run with the same pnpm on 2026-12-28, on
+two stand-in packages outside this repository. The `tessellum bake` commands below cannot run until
+the CLI exists.
 
 ## The five consumers
 
@@ -48,8 +58,8 @@ Milestone A: identity ([#42](https://github.com/rejifald/tessellum/issues/42)) a
 | --- | --- | --- |
 | 1. Node server | `bind` from `tessellum/node`, the file source, `keepLastGood`, `epoch()`, an injected clock | — |
 | 2. Cloudflare Worker | `bind` from `tessellum/workers` | — |
-| 3. Vite client | the manifest, the client bake target, the baked shim, `bake --check` | lockfile and wiring digest ([#47](https://github.com/rejifald/tessellum/issues/47), [#48](https://github.com/rejifald/tessellum/issues/48), [#49](https://github.com/rejifald/tessellum/issues/49)), manifest sandbox ([#50](https://github.com/rejifald/tessellum/issues/50)), coverage ([#52](https://github.com/rejifald/tessellum/issues/52)) |
-| 4. Planted leak | everything in 3, plus the leak scan | leak scan ([#51](https://github.com/rejifald/tessellum/issues/51)) |
+| 3. Vite client | the manifest, the client bake target, the baked shim, `bake --check` | the `tessellum-cli` package (ADR 0016 D3), lockfile and wiring digest ([#47](https://github.com/rejifald/tessellum/issues/47), [#48](https://github.com/rejifald/tessellum/issues/48), [#49](https://github.com/rejifald/tessellum/issues/49)), manifest sandbox ([#50](https://github.com/rejifald/tessellum/issues/50)), coverage ([#52](https://github.com/rejifald/tessellum/issues/52)) |
+| 4. Planted leak | everything in 3, plus the leak scan | everything in 3, leak scan ([#51](https://github.com/rejifald/tessellum/issues/51)) |
 | 5. Vitest suite | `bind` and `literal` from `tessellum`, `secretLiteral` from `tessellum/testing` | — |
 
 **The release-scope fork** ([ROADMAP](../ROADMAP.md#build-horizon)) does not change the gate:
