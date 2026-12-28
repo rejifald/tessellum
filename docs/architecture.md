@@ -44,10 +44,16 @@ One pipeline serves the three doors. They differ in how much of it runs at bind:
   ([three doors][doors]). That is about presence and validation: P20 puts step 1 in every door, and
   P18 puts step 2 in every bind mode ([gates][gates]).
 - **The table is not every bind error.** These fail at bind too, and no source says in which step:
-  `UnknownWiringError`, `NoWiringError`, `SecretLiteralError`, `WiringSkewError`,
-  `ExposureMigrationError` and `ReservedKeyError` ([errors][variant-errors]);
-  `CoherenceGroupSourceError` ([ADR 0004, D2][adr4]); `InheritanceExposureError` and
-  `InheritanceCycleError`, which construction may catch first ([ADR 0001, guardrails][adr1-guards]).
+  `UnknownWiringError`, `NoWiringError`, `SecretLiteralError`, `WiringSkewError` and
+  `ReservedKeyError` ([errors][variant-errors]); `CoherenceGroupSourceError`
+  ([ADR 0004, D2][adr4]); `InheritanceExposureError` and `InheritanceCycleError`, which
+  construction may catch first ([ADR 0001, guardrails][adr1-guards]). For
+  `InheritanceFreshnessError` that ADR does not say whether construction or bind throws it.
+- **`ExposureMigrationError` comes before any identity check.** Bind first compares the exposure
+  recorded in the lockfile ([errors][variant-errors]).
+- **Two refusals at bind have no error name.** A secret tessera on a provider that is neither
+  secret-class nor declares `holdsSecrets` ([pairing][pairing]), and a provider implementation
+  without an id on a target that bake covers ([`bind`][binding]).
 - **`MissingConfigError` is one error for the whole set,** active-branch members included
   ([discriminant-first][disc]).
 - **An `AsyncBinding` does its reads later.** It validates at `ready()` or `snapshot()`
@@ -193,6 +199,7 @@ Main contradicts itself or is silent on these. This note does not pick an answer
 [rule]: ../site/content/docs/concepts/conditional.mdx#rule-arbitrary-cross-tessera-checks
 [scopes]: ../site/content/docs/concepts/conditional.mdx#scopes
 [epoch]: ../site/content/docs/concepts/freshness.mdx#epoch-rebuilding-what-you-constructed
+[pairing]: ../site/content/docs/concepts/secrets.mdx#pairing-runs-both-directions
 [browser]: ../site/content/docs/concepts/secrets.mdx#a-secret-cannot-resolve-in-a-browser--structurally
 [workers]: ../site/content/docs/guides/cloudflare-workers.mdx#per-request-eager-bind-is-close-to-free
 [reading]: ../site/content/docs/guides/database-config.mdx#reading

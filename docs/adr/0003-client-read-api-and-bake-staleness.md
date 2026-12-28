@@ -143,6 +143,16 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    > cannot rely on that field. A descriptor that production code uses as an `unwrap()` key keeps
    > zod under every setting. `client-bundle.test.ts` covers the row where the field is `true`.
 
+   > **Note (2026-12-28): the dev check skips an entry whose origin is `unknown`.** Derived from
+   > [ADR 0016](./0016-manifest-constrained-context.md) D3, which does not say it, and **not yet
+   > confirmed by the project author.** D3 records an entry as `unknown` when no module that the
+   > manifest reaches by static imports exports it. Bake then has no module and no export name that
+   > `config.baked.dev.ts` could import. `bake --check` still covers such an entry.
+   >
+   > **Rejected: the dev module imports the manifest.** The manifest is "never imported by runtime
+   > code" ([`bake/overview`](../../site/content/docs/bake/overview.mdx)), and it would bring the
+   > server's descriptors into the client's development build.
+
 ## Options considered
 
 - **Option 1 *(chosen)*** — handles + build-time staleness. Zero-dep client, runtime net
