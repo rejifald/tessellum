@@ -34,7 +34,7 @@ One pipeline serves the three doors. They differ in how much of it runs at bind:
 | Step | `bind` | `bind.lazy` | `bind.unchecked` | A failure at bind |
 | --- | --- | --- | --- | --- |
 | 1. Wiring ([P20][gates]) | yes | yes | yes | throws at once: `DuplicateWiringError`, `WiringCollisionError`, `WiringExposureError` ([wiring rules][wiring]) |
-| 2. Discriminants, conditions ([P18][gates]) | yes | yes | yes | throws at once: `MissingDiscriminantError` when there is no value and no default ([discriminant-first][disc]) |
+| 2. Discriminants, conditions ([P18][gates]) | yes | yes | yes | throws at once: `LiveDiscriminantError` when one is live ([live discriminants][live-disc]), `MissingDiscriminantError` when there is no value and no default ([discriminant-first][disc]) |
 | 3. Required set ([discriminant-first][disc]) | yes | yes | yes | throws at once: `DescriptorMismatchError` with the variant context ([lookup and errors][lookup]) |
 | 4. Presence ([three doors][doors]) | yes | yes | first read | joins `MissingConfigError` ([errors][missing]) |
 | 5. Validation ([three doors][doors]) | yes | first read | first read | joins `MissingConfigError` ([errors][missing]); a thenable throws `AsyncValidatorInSyncBindingError` at once ([errors][thenable]) |
@@ -43,6 +43,11 @@ One pipeline serves the three doors. They differ in how much of it runs at bind:
 - **`bind.unchecked` is not empty.** The doors table says it checks "nothing" at bind
   ([three doors][doors]). That is about presence and validation: P20 puts step 1 in every door, and
   P18 puts step 2 in every bind mode ([gates][gates]).
+- **The table is not every bind error.** These fail at bind too, and no source says in which step:
+  `UnknownWiringError`, `NoWiringError`, `SecretLiteralError`, `WiringSkewError`,
+  `ExposureMigrationError` and `ReservedKeyError` ([errors][variant-errors]);
+  `CoherenceGroupSourceError` ([ADR 0004, D2][adr4]); `InheritanceExposureError` and
+  `InheritanceCycleError`, which construction may catch first ([ADR 0001, guardrails][adr1-guards]).
 - **`MissingConfigError` is one error for the whole set,** active-branch members included
   ([discriminant-first][disc]).
 - **An `AsyncBinding` does its reads later.** It validates at `ready()` or `snapshot()`
@@ -175,6 +180,8 @@ Main contradicts itself or is silent on these. This note does not pick an answer
 [identity]: ../principles.md#identity--cross-package-di
 [cond]: ../principles.md#conditional-config-variants--writes
 [adr1]: adr/0001-tessera-inheritance.md#d3--validation-layered--inherited-declaration-first-transform-then-current-declaration
+[adr1-guards]: adr/0001-tessera-inheritance.md#guardrails-each-a-named-fail-closed-error
+[adr4]: adr/0004-async-snapshot-coherence.md#d2--a-group-resolves-to-a-single-source-cross-source-groups-are-refused-at-bind
 [wiring]: ../site/content/docs/concepts/binding.mdx#wiring-deployment-wiring-not-contract
 [color]: ../site/content/docs/concepts/binding.mdx#async-entries-color-the-binding--and-the-type-says-so
 [doors]: ../site/content/docs/concepts/binding.mdx#the-three-doors

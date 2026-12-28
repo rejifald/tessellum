@@ -40,7 +40,7 @@ These findings are sequenced by milestone in **[ROADMAP.md](https://github.com/r
 | 52 | Client-reachable tessera set | B | **Resolved — [ADR 0018](https://github.com/rejifald/tessellum/blob/main/docs/adr/0018-reachability-coverage.md)**: nothing computes it from source; `bake --check` searches the built client and notes the client entries it does not find there, in one direction, without failing |
 | 53 | Bake JSON-Schema emission vs P4 | B | Open → ADR 0019: declare document types on the tessera, or drop the artifact |
 | 63 | Browser-safe dev-check guard | B | Resolved: dated note in ADR 0003. Bake emits a separate `config.baked.dev.ts` that the app imports behind its bundler's dev flag |
-| 62 | ADR 0003 bundle numbers | B | Corrected: dated note in ADR 0003, no byte counts on the site. Runnable measurement tracked in #59 |
+| 62 | ADR 0003 bundle numbers | B | Corrected: dated note in ADR 0003, no byte counts on the site. The runnable measurement is [`client-bundle.test.ts`](https://github.com/rejifald/tessellum/blob/main/src/spikes/client-bundle/client-bundle.test.ts) |
 | 56 | `tessellum/async` browser reachability | C | Open → ADR 0020 |
 | 57 | Per-feature size budgets (P6) | D | Open: stand them up in `.size-limit.json` + the README table |
 | 58 | Internal architecture seams | D | Recorded: [docs/architecture.md](https://github.com/rejifald/tessellum/blob/main/docs/architecture.md) collects pipeline order, the source-injection seam, the scope table, cache/epoch and binding color, and lists what is still open |

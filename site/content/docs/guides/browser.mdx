@@ -262,7 +262,7 @@ The honest costs, in a line each: synchronous injection couples you to a serving
 
 Tessera identity is content-addressed. If `@acme/widgets` ships a tessera and a new package version changes its schema (bumping `version`), its identity hash changes — and a baked module generated against the old one is now stale. **The production guarantee is at build time:** `tessellum bake --check` re-derives every artifact and fails CI on exactly this drift before it ships. It is the load-bearing gate — the client imports handles, not the upgraded descriptor, so there is no runtime descriptor to compare against in prod.
 
-**In dev you can opt in to a runtime check.** Bake emits it as a second file, `config.baked.dev.ts`, which reaches the real descriptors; `config.baked.ts` has no dev check. Import it from your entry behind your bundler's dev flag (other bundlers than Vite use their own):
+**In dev you can opt in to a runtime check.** Bake emits it as a second file, `config.baked.dev.ts`, which reaches the real descriptors whose origin bake knows ([the limit](/docs/bake/overview#the-client-module-literals-plus-a-zero-import-shim)); `config.baked.ts` has no dev check. Import it from your entry behind your bundler's dev flag (other bundlers than Vite use their own):
 
 ```ts
 // src/main.ts
