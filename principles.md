@@ -269,8 +269,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
 - **Type widening must fail safe, not freeze silently.** A `Tessera<string>` annotation
   erases the freshness literal; if the sugar views survived widening, destructuring a
   live binding would silently freeze liveness. *Rule:* freshness is a type parameter
-  defaulting to `'unknown'`, which gets *no* sugar (safe degradation) — plus the runtime
-  `LivenessViolationError` backstop.
+  defaulting to `"snapshot" | "live"`: a widened tessera may be live, so it gets *no* sugar
+  (safe degradation) — plus the runtime `LivenessViolationError` backstop.
 - **Rewired names escape name-keyed guards.** The leak scan, `.env.example`, the baked
   name table, and error messages all keyed on *declared* names go blind (or start lying)
   the moment a deployment rewires — a `MYAPP_STRIPE_KEY` in a client bundle matches
