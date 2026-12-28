@@ -60,7 +60,7 @@ Every feature must pass all of these. "It would be convenient" never overrides a
   revalidate-on-fallback as the always-on floor.
 - **P5 — Browser-first, runtime-universal core.** No Node APIs in the core entry. Node-only
   capabilities (`process.env`, file sources) live in subpath entries. Sources are declared
-  on the descriptor as **data refs**; source **implementations** are injected at bind.
+  on the descriptor as **data refs**; source **implementations** are injected at bind ([how](docs/architecture.md)).
 - **P6 — Bundle-frugal.** Zero runtime dependencies. Measured per-feature size budgets
   enforced in CI, published in the README. Subpath-split so the sync read path stays tiny.
 - **P7 — Fail-closed exposure.** `exposure` defaults to `"secret"`. `"public"` is the
@@ -519,8 +519,9 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
 - **Stale bake artifacts.** A library upgraded after baking silently serves stale-shaped
   values. *Rule:* staleness is caught at **build time** by `bake --check` (the load-bearing
   gate — client code imports schema-free handles, not the upgraded descriptor, so there is no
-  runtime descriptor to compare in prod); the runtime `StaleBakeError` is a **dev-only**
-  check, stripped from production builds (ADR 0003).
+  runtime descriptor to compare in prod); the runtime `StaleBakeError` comes from an opt-in
+  **dev** check in a separate `config.baked.dev.ts`, which the app imports behind its
+  bundler's dev flag (ADR 0003).
 - **Registry side effects.** Any runtime "all tesserae" registry breaks tree-shaking and
   reintroduces import-order magic. *Rule:* enumeration happens only at bake time, from the
   explicit manifest. There is no runtime registry, period.
@@ -552,7 +553,7 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   console-branch browser build would still carry smtp+sendgrid schema chains. *Rule:*
   split heavy branches into their own files; annotate constructors `/* @__PURE__ */`;
   baked clients are immune (shim only), enforced by the client-graph lint (no `*.tesserae.ts`
-  reachable from a client entry).
+  reachable from a client entry, except through `config.baked.dev.ts`).
 
 ## 4. Security model
 
@@ -574,7 +575,7 @@ ones (provider-resolved: SSM, Vault) — and only if the root snapshot is never 
 | --- | --- |
 | Secret in client bundle via import | No-secret-sources browser entry (structural); bake-only delivery; guard lint; coverage report |
 | Secret inlined by bundler `define` | P15 dynamic computed env access — nothing statically foldable exists |
-| Hand-rolled `process.env.X` in client code | AST lint rule (raw env reads banned in client-designated code); allowlist scan catches the value |
+| Hand-rolled `process.env.X` in client code | AST lint rule (raw env reads banned in client-designated code, bar the bundler's own dev flag); allowlist scan catches the value |
 | Sourcemaps (`sourcesContent`), `.gz`/`.br` twins, HTML, JSON assets | Leak scan covers **all** emitted assets, decompresses known formats |
 | Request-time SSR payloads (`__NEXT_DATA__`, hydration JSON) | **Out of scope for any build-time scan** — closed at runtime: secret values throw on `JSON.stringify`/structured-clone |
 | Secrets echoed by validator error messages | For secret tesserae, BYO validator text is untrusted: reports carry issue counts and paths only, never messages or values |

@@ -78,8 +78,8 @@ producible by the zero-import baked shim. **This is the critical-path milestone*
 | [#51](https://github.com/rejifald/tessellum/issues/51) | Leak-scan measure, thresholds, encoded-string handling, fixtures | **ADR 0017** — leak scan |
 | [#52](https://github.com/rejifald/tessellum/issues/52) | What computes the client-reachable tessera set | **ADR 0018** — reachability coverage |
 | [#53](https://github.com/rejifald/tessellum/issues/53) | JSON-Schema emission reconciled with P4 (opaque validators) | **ADR 0019** — document schema emission |
-| [#63](https://github.com/rejifald/tessellum/issues/63) | Browser-safe dev-check guard (not `process.env.NODE_ENV`) | Spec fix in `bake/overview` |
-| [#62](https://github.com/rejifald/tessellum/issues/62) | ADR 0003 bundle numbers reproduce (166× claim vs 16.4× measured) | Doc correction |
+| [#63](https://github.com/rejifald/tessellum/issues/63) | Browser-safe dev-check guard (not `process.env.NODE_ENV`) | Done: separate `config.baked.dev.ts`, dated note in ADR 0003 |
+| [#62](https://github.com/rejifald/tessellum/issues/62) | ADR 0003 bundle numbers reproduce (166× claim vs 16.4× measured) | Doc correction done; runnable measurement tracked in [#59](https://github.com/rejifald/tessellum/issues/59) |
 
 **Exit criteria.** Each bake artifact has a schema; each security claim names its mechanism and
 its known escapes; server-bake (ADR 0015 + presence-check ADR 0010) is specified independently
@@ -100,19 +100,21 @@ registry is the single source of truth again.
 
 ## Milestone D — Spec → build handoff (proof scaffolding)
 
-**Goal.** Prove the spec is *executable*, not just internally consistent, and clear the
-project's own ship-gate.
+**Goal.** Prove the spec is *executable*, not just internally consistent, and fix the terms of
+the project's own ship-gate before there is a demo to judge.
 
 | Issue | What it closes | Output |
 | --- | --- | --- |
-| [#58](https://github.com/rejifald/tessellum/issues/58) | Internal seams: pipeline order, source-injection, scope table, cache/epoch | Recorded (ADR or `docs/`) |
+| [#58](https://github.com/rejifald/tessellum/issues/58) | Internal seams: pipeline order, source-injection, scope table, cache/epoch | Recorded in [`docs/architecture.md`](docs/architecture.md) |
 | [#59](https://github.com/rejifald/tessellum/issues/59) | Lost spikes re-created as committed tests | Tests in-repo |
 | [#57](https://github.com/rejifald/tessellum/issues/57) | Per-feature size budgets (P6) exist and are enforced | `.size-limit.json` + README table |
-| [#60](https://github.com/rejifald/tessellum/issues/60) | §12 proof-gate demo: repo shape, unpublished-build consumption, CI, rubric | Demo package + CI |
+| [#60](https://github.com/rejifald/tessellum/issues/60) | §12 proof-gate demo: repo shape, unpublished-build consumption, CI, rubric | [Plan and rubric](docs/proof-gate.md); the `demo/` folder and its CI job come with the build |
 | [#61](https://github.com/rejifald/tessellum/issues/61) | Availability markers so the site does not overclaim once v0.1 exists | Site annotations |
 
-**Exit criteria.** Spikes are green in CI; budgets are enforced; the §12 planted-leak demo
-visibly fails the build and the near-miss does not. At this point the **v1 spec is build-ready
+**Exit criteria.** Spikes are green in CI; budgets are enforced; the §12 demo has its
+[plan and rubric](docs/proof-gate.md), which cover the planted leak and its near miss. At this
+point the **v1 spec is build-ready**. The demo itself needs the library, client-bake included,
+so the gate is applied after the build: **v0.1 is tagged only when it is built
 and has cleared its own "ship only if the demo clearly wins" gate**
 ([decisions §6](site/content/docs/reference/decisions.mdx)).
 

@@ -1,0 +1,6 @@
+{
+  "//": "The fixtures stand in for an app, not for this library. The root's `sideEffects: false` would let esbuild drop every fixture module whose imports go unused, the statically imported descriptors included.",
+  "private": true,
+  "type": "module",
+  "sideEffects": true
+}

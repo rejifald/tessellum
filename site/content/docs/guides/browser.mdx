@@ -60,7 +60,7 @@ export default {
 };
 ```
 
-Listing a tessera under `targets.client` is an **app attestation**. A package author declaring `exposure: "public"` is necessary but not sufficient — env-backed values are deny-by-default for the client, and nothing reaches a browser bundle unless the app names it here. This replaces Vite's `VITE_` prefix convention entirely: the manifest is the allowlist, and nothing in client code reads `import.meta.env` at all.
+Listing a tessera under `targets.client` is an **app attestation**. A package author declaring `exposure: "public"` is necessary but not sufficient — env-backed values are deny-by-default for the client, and nothing reaches a browser bundle unless the app names it here. This replaces Vite's `VITE_` prefix convention entirely: the manifest is the allowlist, and client code reads no config from `import.meta.env`; the one read is Vite's dev flag around the [dev staleness check](#upgrading-a-dependency-after-baking-stalebakeerror).
 
 A `server` target is optional. Mandatory-ness attaches to the trust boundary: untrusted client targets must be baked; a trusted server may runtime-bind with `bind()` from `tessellum/node` instead.
 
@@ -69,6 +69,7 @@ A `server` target is optional. Mandatory-ness attaches to the trust boundary: un
 ```bash
 $ tessellum bake
 ✓ target "client" → src/config.baked.ts   (2 public values, validated)
+✓ dev check       → src/config.baked.dev.ts
 ✓ .env.example                             (generated from key + doc fields)
 ✓ CONFIG.md
 ✓ manifest.json
@@ -112,14 +113,15 @@ export const releaseChannel = /* handle */ {} as Tessera<"stable" | "beta">;
 // 3. An inlined ~30-line shim. unwrap(handle) returns the baked literal by key;
 //    a handle outside this target throws NotInScopeError. Staleness is caught at
 //    BUILD time by `tessellum bake --check` (see below), not at runtime — a runtime
-//    check would need the real descriptor, which would reship the schema.
+//    check would need the real descriptor, which would reship the schema. The
+//    opt-in dev check is a separate file, config.baked.dev.ts.
 export const config: Scope<{
   API_BASE_URL: string;
   RELEASE_CHANNEL: "stable" | "beta";
 }> = /* …inlined shim over VALUES… */;
 ```
 
-Three properties matter. It contains **public literals only** — bake never resolves secret values, so nothing secret exists to leak. It **imports nothing at runtime and exports its own handles**, so client code never imports a descriptor — the artifact is genuinely zero-dependency (measured: ~0.4 KB gzip; importing a real descriptor for the `unwrap()` key instead drags in ~65 KB of `zod`). And it **carries the `Scope` brand**, so any library API typed `Scope<ConfigOf<typeof someTesserae>>` accepts it exactly like a `pick()`-produced scope — the phantom `Tessera<V>` types on the handles flow through `import type`, erased at build. Bake also strips all wiring metadata from the client output — a pinned snapshot needs no refs, so the generated module discloses nothing about your env-name topology.
+Three properties matter. It contains **public literals only** — bake never resolves secret values, so nothing secret exists to leak. It **imports nothing at runtime and exports its own handles**, so client code never imports a descriptor — the artifact is genuinely zero-dependency. The client artifact contains no validator code. Importing a real descriptor for the `unwrap()` key instead would add the validator; how much that costs depends on the bundler, the validator and the import style. And it **carries the `Scope` brand**, so any library API typed `Scope<ConfigOf<typeof someTesserae>>` accepts it exactly like a `pick()`-produced scope — the phantom `Tessera<V>` types on the handles flow through `import type`, erased at build. Bake also strips all wiring metadata from the client output — a pinned snapshot needs no refs, so the generated module discloses nothing about your env-name topology.
 
 ### 5. Use it
 
@@ -134,7 +136,7 @@ export function apiFetch(path: string) {
 }
 ```
 
-The handles come from `../config.baked`, **not** from `../config.tesserae` — importing the real descriptor for the `unwrap()` key is exactly what would pull `zod` into the bundle, and the client-graph lint (no `*.tesserae.ts` reachable from a client entry) fails the build if you do. `config.unwrap(apiBaseUrl)` is a typed, synchronous read of a build-time constant. Asking for a tessera outside the client target throws `NotInScopeError` — the baked scope is runtime-restricted, same as any `pick()`.
+The handles come from `../config.baked`, **not** from `../config.tesserae` — importing the real descriptor for the `unwrap()` key is exactly what would pull `zod` into the bundle, and the client-graph lint (no `*.tesserae.ts` reachable from a client entry, except through `config.baked.dev.ts`) fails the build if you do. `config.unwrap(apiBaseUrl)` is a typed, synchronous read of a build-time constant. Asking for a tessera outside the client target throws `NotInScopeError` — the baked scope is runtime-restricted, same as any `pick()`.
 
 In tests, build the same shape without touching `process.env`:
 
@@ -197,7 +199,7 @@ Baking is one layer of a defense stack, and no single mechanism is claimed suffi
 1. Required `targets` declaration — a client target that exists must be baked.
 2. Generated-module-only delivery — client code has exactly one config import.
 3. No-natural-sources browser entry — the structural guarantee above.
-4. An AST lint banning raw `process.env` and `import.meta.env` reads in client-designated code.
+4. An AST lint banning raw `process.env` and `import.meta.env` reads in client-designated code, except the bundler's own dev flag around the import of `config.baked.dev.ts`.
 5. A coverage report comparing the manifest against client-reachable tesserae.
 6. The allowlist leak scan: any high-entropy string in emitted client assets — including sourcemaps and decompressed `.gz` / `.br` — that is not a registered public value gets flagged. Findings never print values.
 
@@ -260,13 +262,15 @@ The honest costs, in a line each: synchronous injection couples you to a serving
 
 Tessera identity is content-addressed. If `@acme/widgets` ships a tessera and a new package version changes its schema (bumping `version`), its identity hash changes — and a baked module generated against the old one is now stale. **The production guarantee is at build time:** `tessellum bake --check` re-derives every artifact and fails CI on exactly this drift before it ships. It is the load-bearing gate — the client imports handles, not the upgraded descriptor, so there is no runtime descriptor to compare against in prod.
 
-**In dev you also get an automatic runtime check.** The generated module carries a dev-only hash check — change a dependency's schema, keep the dev server running, and the next read throws so you fix it locally instead of in CI:
+**In dev you can opt in to a runtime check.** Bake emits it as a second file, `config.baked.dev.ts`, which reaches the real descriptors; `config.baked.ts` has no dev check. Import it from your entry behind your bundler's dev flag (other bundlers than Vite use their own):
 
 ```ts
-config.unwrap(widgetTheme);
+// src/main.ts
+if (import.meta.env.DEV) void import("./config.baked.dev");
+
 // (dev only) StaleBakeError: "WIDGET_THEME" was baked under identity
 //   tesserav1:xxh128:8bd04c… but the current descriptor is tesserav1:xxh128:44c19e…
 //   — @acme/widgets changed after `tessellum bake` ran. Re-run it.
 ```
 
-That check is **stripped from production builds** entirely: it reaches the real descriptor only through a dynamic import in a `NODE_ENV`-gated branch, so a prod bundle drops it — and zod with it (a static import would silently re-ship the schema). The fix is always one command — `tessellum bake`. Note the distinction from `NotInScopeError`: an unknown key was never part of the target; a known key under a different descriptor is a stale bake. The honest cost: in production a stale bake that slips past `tessellum bake --check` reaches users as a wrong or missing value, not a `StaleBakeError` — so keep `bake --check` required in CI. See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
+The check reports **when the dev module loads**, not at `unwrap()`. It does not run in `vite build --mode development`, where `import.meta.env.DEV` is false. In a production build, a bundler that replaces the flag drops the import, and the descriptors and zod with it. The fix is always one command — `tessellum bake`. Note the distinction from `NotInScopeError`: an unknown key was never part of the target; a known key under a different descriptor is a stale bake. The honest cost: in production a stale bake that slips past `tessellum bake --check` reaches users as a wrong or missing value, not a `StaleBakeError` — so keep `bake --check` required in CI. See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
