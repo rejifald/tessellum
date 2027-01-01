@@ -60,14 +60,14 @@ Every feature must pass all of these. "It would be convenient" never overrides a
   revalidate-on-fallback as the always-on floor.
 - **P5 — Browser-first, runtime-universal core.** No Node APIs in the core entry. Node-only
   capabilities (`process.env`, file sources) live in subpath entries. Sources are declared
-  on the descriptor as **data refs**; source **implementations** are injected at bind.
+  on the descriptor as **data refs**; source **implementations** are injected at bind ([how](docs/architecture.md)).
 - **P6 — Bundle-frugal.** Zero runtime dependencies. Measured per-feature size budgets
   enforced in CI, published in the README. Subpath-split so the sync read path stays tiny.
 - **P7 — Fail-closed exposure.** `exposure` defaults to `"secret"`. `"public"` is the
   explicit opt-in. The browser entry ships **no secret-capable sources at all** — this is a
   structural guarantee, not a policy check.
 - **P8 — Eager validation over the explicitly bound subset is the default.**
-  `bind(tesserae, sources)` validates exactly the listed set, now, with one aggregated error.
+  `bind(entries)` validates exactly the listed set, now, with one aggregated error.
   The lazy door is **half-lazy**: `bind.lazy()` still resolves raw *presence* eagerly
   (missing vars die at bind) and defers only validator execution. The truly-zero door is
   named `bind.unchecked()` so the name carries the warning.
@@ -269,8 +269,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
 - **Type widening must fail safe, not freeze silently.** A `Tessera<string>` annotation
   erases the freshness literal; if the sugar views survived widening, destructuring a
   live binding would silently freeze liveness. *Rule:* freshness is a type parameter
-  defaulting to `'unknown'`, which gets *no* sugar (safe degradation) — plus the runtime
-  `LivenessViolationError` backstop.
+  defaulting to `"snapshot" | "live"`: a widened tessera may be live, so it gets *no* sugar
+  (safe degradation) — plus the runtime `LivenessViolationError` backstop.
 - **Rewired names escape name-keyed guards.** The leak scan, `.env.example`, the baked
   name table, and error messages all keyed on *declared* names go blind (or start lying)
   the moment a deployment rewires — a `MYAPP_STRIPE_KEY` in a client bundle matches
@@ -509,8 +509,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   `exposure: "public"` is necessary, never sufficient.
 - **Build-once-deploy-many vs inlining.** Baking an env-varying value freezes the build
   env's value into promoted artifacts. *Rule:* baked = constant-per-build by contract;
-  env-varying browser values are an explicitly documented open problem (runtime-injected
-  JSON), not something we pretend inlining solves.
+  an env-varying browser value is re-baked per environment (the default) or delivered as a
+  runtime-injected public document (P13, ADR 0008) — not something we pretend inlining solves.
 - **Bake executes the manifest.** Evaluating a user module graph at build time is the
   build-time-RCE class StitchAPI already got bitten by (openapi codegen, PR #438). *Rule:*
   the manifest must be side-effect-free (checked: tessera construction is inert, so a manifest
@@ -519,8 +519,9 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
 - **Stale bake artifacts.** A library upgraded after baking silently serves stale-shaped
   values. *Rule:* staleness is caught at **build time** by `bake --check` (the load-bearing
   gate — client code imports schema-free handles, not the upgraded descriptor, so there is no
-  runtime descriptor to compare in prod); the runtime `StaleBakeError` is a **dev-only**
-  check, stripped from production builds (ADR 0003).
+  runtime descriptor to compare in prod); the runtime `StaleBakeError` comes from an opt-in
+  **dev** check in a separate `config.baked.dev.ts`, which the app imports behind its
+  bundler's dev flag (ADR 0003).
 - **Registry side effects.** Any runtime "all tesserae" registry breaks tree-shaking and
   reintroduces import-order magic. *Rule:* enumeration happens only at bake time, from the
   explicit manifest. There is no runtime registry, period.
@@ -552,7 +553,7 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   console-branch browser build would still carry smtp+sendgrid schema chains. *Rule:*
   split heavy branches into their own files; annotate constructors `/* @__PURE__ */`;
   baked clients are immune (shim only), enforced by the client-graph lint (no `*.tesserae.ts`
-  reachable from a client entry).
+  reachable from a client entry, except through `config.baked.dev.ts`).
 
 ## 4. Security model
 
@@ -574,7 +575,7 @@ ones (provider-resolved: SSM, Vault) — and only if the root snapshot is never 
 | --- | --- |
 | Secret in client bundle via import | No-secret-sources browser entry (structural); bake-only delivery; guard lint; coverage report |
 | Secret inlined by bundler `define` | P15 dynamic computed env access — nothing statically foldable exists |
-| Hand-rolled `process.env.X` in client code | AST lint rule (raw env reads banned in client-designated code); allowlist scan catches the value |
+| Hand-rolled `process.env.X` in client code | AST lint rule (raw env reads banned in client-designated code, bar the bundler's own dev flag); allowlist scan catches the value |
 | Sourcemaps (`sourcesContent`), `.gz`/`.br` twins, HTML, JSON assets | Leak scan covers **all** emitted assets, decompresses known formats |
 | Request-time SSR payloads (`__NEXT_DATA__`, hydration JSON) | **Out of scope for any build-time scan** — closed at runtime: secret values throw on `JSON.stringify`/structured-clone |
 | Secrets echoed by validator error messages | For secret tesserae, BYO validator text is untrusted: reports carry issue counts and paths only, never messages or values |

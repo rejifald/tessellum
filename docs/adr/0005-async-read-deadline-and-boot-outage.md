@@ -57,8 +57,9 @@ was simply unspecified. And boot is exactly when transient unavailability is *mo
 in Compose and Kubernetes the database and the app start together, and the app routinely wins
 the race to its first read by a few hundred milliseconds.
 
-A throwaway spike (`scratchpad/spike_22_read_timeout.mjs`, Node, no deps, deterministic
-virtual clock — 19/19 checks) modeled the single-flight re-read with a per-caller deadline and
+A throwaway spike (Node, no deps, deterministic virtual clock — 19/19 checks; never committed,
+its results are now checked by
+[`read-deadline.test.ts`](../../src/spikes/read-deadline/read-deadline.test.ts)) modeled the single-flight re-read with a per-caller deadline and
 the boot state machine, and confirmed all of it:
 
 - **No deadline → unbounded wait.** A 30 000 ms-latency provider makes every coalesced caller

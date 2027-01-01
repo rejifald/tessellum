@@ -33,12 +33,34 @@ payload" (principles §1) — shipped `zod` and every client schema anyway. The 
 also **violates the design's own client-graph lint** ("no `*.tesserae.ts` reachable from a
 client entry", bake defense stack / conditional.mdx cost note).
 
-An empirical bundle test (esbuild `--bundle --minify`, `scratchpad/bundle/`) quantified it:
+An empirical bundle test (esbuild `--bundle --minify`; structure now checked by
+[`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts)) quantified it:
 
 | client entry | minified | gzip | zod present? |
 | --- | --- | --- | --- |
 | imports the real descriptor | 328,078 B | 65,401 B | `ZodError`, `invalid_type`, `too_small` |
 | imports a baked handle | 565 B | **393 B** | **none — fully absent** |
+
+> **Note (2026-12-26): these sizes hold for one setup only.** Re-measured on 2026-12-25 with
+> hand-written stand-ins (two schemas: `z.string().url()` and `z.enum([...])`; Node 24, gzip at
+> the default level):
+>
+> | setup | descriptor path, min / gzip | baked handles, min / gzip |
+> | --- | --- | --- |
+> | esbuild 0.28.0, zod 4.4.3, `import { z }` | 327,441 / 65,090 B | 459 / 301 B |
+> | Vite 8.0.16, zod 4.4.3 | 49,219 / 13,388 B | 454 / 295 B |
+> | Vite 7.3.6, zod 4.4.3 | 50,377 / 13,751 B | 463 / 303 B |
+> | webpack 5.106.2, zod 4.4.3 | 49,689 / 13,301 B | 485 / 314 B |
+> | esbuild 0.28.0, zod 3.25.76 | 59,829 / 14,300 B | not measured |
+>
+> With esbuild and zod 4.4.3, parsing the same two schemas took 64,972 B gzip with
+> `import { z }` and 16,252 B with `import * as z`. So the descriptor figure above reproduces
+> with esbuild, but the ~166× multiplier is not portable: it depends on the bundler, the
+> validator and how it is imported. The decision is unaffected, since a baked client contains
+> no validator code. The committed
+> [`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts) checks with
+> esbuild which bundles contain the validator. It prints the sizes it measures and compares them
+> with none of the figures here.
 
 Identical runtime output. The descriptor path is ~166× larger gzip, entirely from `zod`.
 
@@ -72,10 +94,64 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    hash check for fast local feedback ("you changed a schema, re-bake"). It must be emitted
    so a prod build strips it entirely: the descriptor is reached only through a **dynamic
    import inside a `NODE_ENV !== "production"` branch** (or a separate dev module), never a
-   static import. Proven (`scratchpad/bundle/`): the dynamic-import prod bundle is **414 B
+   static import. Proven by the original spike (structure now checked by
+   [`client-bundle.test.ts`](../../src/spikes/client-bundle/client-bundle.test.ts); the sizes
+   here are the spike's): the dynamic-import prod bundle is **414 B
    gzip with zod absent**, and the dev build code-splits the descriptor + zod into a lazily
    loaded chunk. A **static** descriptor import does *not* strip — it retains ~65 KB of zod in
    prod (the trap this clause exists to prevent).
+
+   > **Note (2026-12-26): the dev check is a separate module, imported by the app**
+   > ([#63](https://github.com/rejifald/tessellum/issues/63)). The project author chose this on
+   > 2026-12-25: bake emits `config.baked.dev.ts`, and `config.baked.ts` carries no environment
+   > guard and no reference to descriptors. It is the "separate dev module" form allowed above.
+   > The app opts in behind its bundler's own dev flag, with Vite
+   > `if (import.meta.env.DEV) void import("./config.baked.dev")`. The check is therefore not
+   > automatic, as this decision and the Consequences below say it is. It reports when the dev
+   > module loads, not at `unwrap()`, and does not run in `vite build --mode development`. The
+   > lints allow exactly this: the dev flag, and descriptors reached only through
+   > `config.baked.dev.ts`.
+   >
+   > The reason: bake emits one module for every bundler, and no single guard expression is
+   > replaced by all of them. Checked on 2026-12-25 for #63 with a hand-written baked module that
+   > reaches its descriptors by a guarded dynamic import, zod 4.4.3:
+   >
+   > | bundler | `process.env.NODE_ENV !== "production"` | `import.meta.env?.DEV` |
+   > | --- | --- | --- |
+   > | Vite 7.3.6 and 8.0.16, `build` | removed | removed |
+   > | Vite, `build --mode development` | removed: the same file as production | removed |
+   > | webpack 5.106.2, production | removed | not measured |
+   > | esbuild 0.28.0, `--minify` | removed | kept: always false, the zod chunk is emitted |
+   > | esbuild, `platform: "neutral"` | kept | kept |
+   > | Rollup 4.27.4, no plugins | kept | kept |
+   >
+   > Where `process.env` is kept, the browser throws `ReferenceError` when the config module
+   > loads. No committed test reproduces this table.
+
+   > **Note (2026-12-28): with esbuild, the trap depends on the app's `package.json`.** If it says
+   > `"sideEffects": false`, esbuild also drops a *static* descriptor import that production code
+   > does not use. Checked on 2026-12-28 with esbuild 0.28.1 and zod 4.6.7 (`--bundle --minify`,
+   > `NODE_ENV` defined as `"production"`), on a client that reads a baked value and passes statically
+   > imported descriptors to the check inside the `NODE_ENV` branch:
+   >
+   > | `sideEffects` in the app's `package.json` | gzip | zod present? |
+   > | --- | --- | --- |
+   > | not set, or `true` | 93,207 B | yes |
+   > | `false` | 292 B | no |
+   >
+   > The rule stands, here and in the Consequences below: bake emits one module for every app and
+   > cannot rely on that field. A descriptor that production code uses as an `unwrap()` key keeps
+   > zod under every setting. `client-bundle.test.ts` covers the row where the field is `true`.
+
+   > **Note (2026-12-28): the dev check skips an entry whose origin is `unknown`.** Derived from
+   > [ADR 0016](./0016-manifest-constrained-context.md) D3, which does not say it. The
+   > project author confirmed it on 2026-12-28, and that `bake --check` covers such an entry. D3
+   > records an entry as `unknown` when no module that the manifest reaches by static imports exports
+   > it. Bake then has no module and no export name that `config.baked.dev.ts` could import.
+   >
+   > **Rejected: the dev module imports the manifest.** The manifest is "never imported by runtime
+   > code" ([`bake/overview`](../../site/content/docs/bake/overview.mdx)), and it would bring the
+   > server's descriptors into the client's development build.
 
 ## Options considered
 

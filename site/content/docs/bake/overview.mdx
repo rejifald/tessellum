@@ -1,13 +1,13 @@
 ---
 title: Bake
-description: The build-time CLI that turns declared tesserae into client artifacts, server wiring, and generated docs — the only channel by which config reaches the browser.
+description: The build-time CLI that turns declared tesserae into client artifacts, server wiring, and generated docs — the only channel that inlines config into the browser bundle.
 ---
 
 ## What bake is
 
 `tessellum bake` is a bundler-agnostic CLI build step. It runs before (or alongside) Vite, webpack, esbuild, Next — anything. It is not a plugin, and it does not need to be one: bake reads your manifest, emits plain modules and files, and your bundler consumes them like any other source.
 
-More importantly, bake is the **only client delivery channel**. Browser code never reads an env bag, never parses anything at runtime, and never imports the `tessellum` package at all in production. Config reaches the client exclusively as a generated module. That inversion is what makes the rest of the defense stack enforceable: there is exactly one road into the bundle, so every control watches one road.
+More importantly, bake is the **only channel that inlines client config**. Code that reads baked config never reads an env bag, never parses anything at runtime, and never imports the `tessellum` package at all in production. Build-constant config reaches the client exclusively as a generated module. That inversion is what makes the rest of the defense stack enforceable: there is exactly one road into the bundle, so every control watches one road. The one sanctioned alternative, for a public value that varies per environment, never enters the bundle: a [runtime-injected public document](/docs/guides/browser#build-once-promote-many), bound at the composition root and structurally incapable of carrying secrets ([ADR 0008](https://github.com/rejifald/tessellum/blob/main/docs/adr/0008-env-varying-public-values.md)).
 
 This also answers "how do I enumerate my config?" There is no runtime registry in core, ever — enumeration is bake's job, done at build time from the manifest.
 
@@ -59,6 +59,9 @@ The `client` list is **deny-by-default**. A package declaring `exposure: "public
 
 ```ts
 // Inside @acme/widget — the package's opinion:
+import { tessera } from "tessellum";
+import { z } from "zod";
+
 export const widgetTheme = tessera({
   key: "WIDGET_THEME",
   schema: z.enum(["light", "dark"]),
@@ -105,7 +108,8 @@ One `tessellum bake` run produces, per the manifest:
 
 | Artifact | Contents |
 | --- | --- |
-| Client module (per `client` target) | Public literal values + per-tessera **handles** (key + identity, no schema) + an inlined snapshot shim (~30 lines) |
+| Client module (per `client` target) | Public literal values + per-tessera **handles** (key + identity, no schema) + an inlined snapshot shim (~30 lines). No dev check |
+| Dev staleness check, `config.baked.dev.ts` (per `client` target) | Imports the real descriptors whose origin bake knows and compares each identity hash with the one recorded at bake time. Opt-in: it runs only if the app imports it |
 | Server wiring module (optional, per `server` target) | Key *names* + dynamic env access + a **presence check** at boot — never values, never schemas |
 | Runtime-config JSON Schema (when tesserae route to a runtime-injected document) | Names + types for the per-environment `/config.json`, so the deploy pipeline validates it before serving — never values |
 | `.env.example` | Every key, its `doc` text, defaults for public tesserae, blanks for secrets |
@@ -115,7 +119,7 @@ One `tessellum bake` run produces, per the manifest:
 
 ### The client module: literals plus a zero-import shim
 
-The client artifact contains public literal values, a lightweight **handle** per tessera (key + identity hash + a phantom `Tessera<V>` type, no schema), and an inlined shim of roughly thirty lines. It imports **nothing** at runtime — not even `tessellum` — so the baked path is genuinely zero-runtime-dependency (measured: ~0.4 KB gzip; importing a real descriptor for the `unwrap()` key instead would pull in ~65 KB of `zod`). Client code imports the handles from the baked module, never the real descriptor; the shim carries the `Scope` brand, so library code typed `Scope<ConfigOf<typeof widgetTesserae>>` accepts it unchanged (the handle's `Tessera<V>` type flows through `import type`, erased at build):
+The client artifact contains public literal values, a lightweight **handle** per tessera (key + identity hash + a phantom `Tessera<V>` type, no schema), and an inlined shim of roughly thirty lines. It imports **nothing** at runtime — not even `tessellum` — so the baked path is genuinely zero-runtime-dependency. The client artifact contains no validator code. Importing a real descriptor for the `unwrap()` key instead would add the validator; how much that costs depends on the bundler, the validator and the import style. Client code imports the handles from the baked module, never the real descriptor; the shim carries the `Scope` brand, so library code typed `Scope<ConfigOf<typeof widgetTesserae>>` accepts it unchanged (the handle's `Tessera<V>` type flows through `import type`, erased at build):
 
 ```ts
 // Client code. Path and export shape shown are illustrative of the generated output.
@@ -124,7 +128,15 @@ import { config, apiBaseUrl } from "./config.baked"; // handle, not descriptor
 const url = config.unwrap(apiBaseUrl); // sync, typed
 ```
 
-Staleness — a dependency whose tessera schema changed after you baked — is caught in **production** at **build time**: `tessellum bake --check` re-derives every artifact and fails CI on the drift. That gate is load-bearing, because the client imports handles rather than the upgraded descriptor, so there is nothing to hash-check at runtime in prod. In **dev**, the generated module additionally runs an automatic hash check for fast local "re-bake" feedback; it is stripped from prod builds — reached only via a dynamic import in a `NODE_ENV`-gated branch, so the prod bundle keeps zero dependencies (a static descriptor import would re-ship zod). See [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
+Staleness — a dependency whose tessera schema changed after you baked — is caught in **production** at **build time**: `tessellum bake --check` re-derives every artifact and fails CI on the drift. That gate is load-bearing, because the client imports handles rather than the upgraded descriptor, so there is nothing to hash-check at runtime in prod. The client module, `config.baked.ts`, contains no dev check and no reference to a descriptor.
+
+For **dev** feedback, bake also emits `config.baked.dev.ts`. The check is opt-in: your app imports that file behind its bundler's dev flag. With Vite:
+
+```ts
+if (import.meta.env.DEV) void import("./config.baked.dev");
+```
+
+Other bundlers use their own flag. The check reports a stale bake when the dev module loads, not at `unwrap()`. It does not run in `vite build --mode development`, where `import.meta.env.DEV` is false. A bundler that replaces the flag drops the import from a production build; one that keeps it emits the descriptors and the validator as a separate chunk. The check skips an entry whose origin bake records as `unknown`, such as the result of a package's function that is called in the manifest and exported by no module: bake knows no module to import it from. `bake --check` covers those entries too. See the notes in [ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md).
 
 ### The server wiring module: presence checks, names, never values — and never static access
 
@@ -172,7 +184,7 @@ Bake reads **public values** and **secret key names**. It never resolves a secre
 
 ## CI drift gate and dev loop
 
-`bake --check` re-derives everything and diffs against the committed artifacts — the CI gate that makes "someone changed a tessera and forgot to re-bake" a red build instead of a production `StaleBakeError`:
+`bake --check` re-derives everything and diffs against the committed artifacts — the CI gate that makes "someone changed a tessera and forgot to re-bake" a red build instead of a wrong or missing value in production, where there is no runtime `StaleBakeError` to catch it:
 
 ```bash
 $ tessellum bake --check
@@ -190,7 +202,7 @@ $ echo $?
 
 Baking is not mandatory because builds are virtuous; it is mandatory exactly where the artifact crosses to an **untrusted runtime**:
 
-- **Declared client targets must bake.** Skipping bake with a `client` target declared fails the build: the generated module is the only way client code can read config, so its absence is an unresolvable import — and the required targets declaration turns that into a diagnosable "you declared an untrusted target and didn't bake it" instead of a mystery.
+- **Declared client targets must bake.** Skipping bake with a `client` target declared fails the build: the generated module is the only way client code can read baked config, so its absence is an unresolvable import — and the required targets declaration turns that into a diagnosable "you declared an untrusted target and didn't bake it" instead of a mystery.
 - **Trusted servers may runtime-bind.** A server is free to skip baked wiring entirely and call `bind(allTesserae)` from `tessellum/node` at boot. The trust boundary is different: the process already holds the secrets.
 
 ## The defense stack
@@ -203,7 +215,7 @@ No single mechanism below is claimed sufficient. Each layer is listed with what 
 | Secret-name bake gate | Refuses a client-target tessera whose declared key or effective source name matches the secret-suffix denylist even at `exposure: "public"` (`SecretNameInClientTargetError`); escapable only per-name in the manifest | A secret *not* named like one — names are a heuristic; `exposure` remains the real gate, and low-suffix names ("8080"-style) are the leak scan's and structural layers' job |
 | Generated-module-only delivery | One road into the bundle; no runtime env reads on the client path | A developer hand-writing `process.env.X` in client code anyway (next layer's job) |
 | No-secret-sources browser entry | The universal `tessellum` entry contains no secret-capable sources, by construction | Values inlined by other means, e.g. a misconfigured define pass |
-| AST lint | Bans raw `process.env` / `import.meta.env` reads in client-designated code | Only what it parses — computed or obfuscated access, and generated code it never sees |
+| AST lint | Bans raw `process.env` / `import.meta.env` reads in client-designated code, except the bundler's own dev flag around the import of `config.baked.dev.ts` | Only what it parses — computed or obfuscated access, and generated code it never sees |
 | Coverage report | Diffs manifest vs client-reachable tesserae; flags tesserae read by client code but absent from the target | Config that never became a tessera at all |
 | Allowlist leak scan | Flags any high-entropy string in emitted assets — including sourcemaps and decompressed `.gz`/`.br` — that is not a registered public value; catches hand-rolled non-tessera secrets and accidental define-inlining; needs zero secret material in CI; findings never print values | Low-entropy values ("8080" is unscannable — bake warns explicitly and structural controls carry it); SSR request-time payloads, which are out of build-time scope and are closed instead by the runtime serialization guard on `Snapshot` |
 

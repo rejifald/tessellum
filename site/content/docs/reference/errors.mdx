@@ -23,7 +23,7 @@ Eleven named errors are detailed on this page; the variants and write errors get
 | `SourceUnavailableError` | live read | the source is unreachable and the staleness budget is spent |
 | `CoastBudgetExceededError` | live read | a `keepLastGood` tessera coasted past its `maxCoastMs` |
 | `NoValidValueError` | live read | the tessera has never produced a valid value in this process |
-| `StaleBakeError` | baked client read | the baked identity hash no longer matches the imported descriptor |
+| `StaleBakeError` | baked client read, development builds only | the baked identity hash no longer matches the current descriptor (in production, `bake --check` in CI is the guarantee) |
 
 Reads also have a non-throwing door: `safe(tessera)` returns `{ ok: true, value }` or `{ ok: false, error }` instead of throwing (on a live binding it is the first thing epoch-consumer code should use), `live.health()` reports per-tessera status and timestamps, and `cfg.explain(tessera)` shows provenance. Use those for probes and diagnostics; the errors below are for code paths that must not proceed.
 
@@ -113,7 +113,7 @@ The message names the key, states the bound set it searched, and points at the c
 
 ## DescriptorMismatchError
 
-**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
+**Layer: snapshot read.** The key is bound — but under a *different* descriptor. Identity is content-addressed over the identity subset only (`key`, `exposure`, `sources` in order, `default` presence and value, `freshness`, schema id or `version`); cosmetic fields like `doc` can never trigger this. The classic cause is the dual-package hazard: two hoisted copies of a library each construct their own instance of "the same" tessera, and the copies have drifted.
 
 The error carries both canonical descriptors, a field-level diff of the identity subset, and a paste-able resolution:
 
@@ -284,18 +284,19 @@ live.unwrap(tiers);
 
 ## StaleBakeError
 
-**Layer: build (`bake --check`), plus an automatic dev-mode runtime check.** A stale bake is a client artifact generated before a dependency changed a tessera's schema (`version` bumped, a source added). The **production** catch is at build time: `tessellum bake --check` re-derives every artifact and fails CI on the drift. It is load-bearing, because client code imports lightweight handles from the baked module — not the upgraded descriptor — so in prod there is no runtime descriptor to compare against ([ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md)).
+**Layer: build (`bake --check`), plus an opt-in dev-mode runtime check.** A stale bake is a client artifact generated before a dependency changed a tessera's schema (`version` bumped, a source added). The **production** catch is at build time: `tessellum bake --check` re-derives every artifact and fails CI on the drift. It is load-bearing, because client code imports lightweight handles from the baked module — not the upgraded descriptor — so in prod there is no runtime descriptor to compare against ([ADR 0003](https://github.com/rejifald/tessellum/blob/main/docs/adr/0003-client-read-api-and-bake-staleness.md)).
 
-In **dev**, the generated module also runs an automatic hash check — it loads the current descriptors through a dev-only dynamic import and compares each against the hash recorded at bake time, throwing on skew for fast local feedback:
+For **dev** feedback, bake also emits `config.baked.dev.ts`. It loads the current descriptors whose origin bake knows ([the limit](/docs/bake/overview#the-client-module-literals-plus-a-zero-import-shim)), compares each against the hash recorded at bake time and throws on skew. `config.baked.ts` has no dev check: the app imports the dev module behind its bundler's dev flag (the Vite one is shown; other bundlers use their own):
 
 ```ts
-config.unwrap(widgetTheme);
+if (import.meta.env.DEV) void import("./config.baked.dev");
+
 // (dev only) StaleBakeError: WIDGET_THEME was baked as tesserav1:xxh128:aa04f2…,
 // but the current descriptor hashes to tesserav1:xxh128:d17b9c… — the bake is stale.
 // Re-run `tessellum bake`.
 ```
 
-That check is stripped from production builds (dynamic import in a `NODE_ENV`-gated branch → dead-code-eliminated, zod with it — a static import would re-ship the schema). The remediation is mechanical: `tessellum bake` regenerates, `tessellum bake --check` is the CI drift gate that makes shipping this state impossible, and `tessellum bake --watch` keeps dev and HMR in sync. The honest cost: in production a stale bake that slips past `bake --check` reaches users as a wrong or missing value, not a runtime `StaleBakeError` — keep the gate required in CI.
+The check reports when the dev module loads, not at `unwrap()`, and does not run in `vite build --mode development`. In a production build, a bundler that replaces the flag drops the import, and the descriptors and zod with it. The remediation is mechanical: `tessellum bake` regenerates, `tessellum bake --check` is the CI drift gate that makes shipping this state impossible, and `tessellum bake --watch` keeps dev and HMR in sync. The honest cost: in production a stale bake that slips past `bake --check` reaches users as a wrong or missing value, not a runtime `StaleBakeError` — keep the gate required in CI.
 
 ## Variants and write errors (summary)
 
@@ -336,4 +337,4 @@ And the call-shape / wiring family (details on the [Binding](/docs/concepts/bind
 
 ## Summary
 
-Bind-time errors (`MissingConfigError`, `AsyncValidatorInSyncBindingError`) fail the boot, loudly and completely. Read-time errors (`UnboundTesseraError`, `DescriptorMismatchError`, `NotInScopeError`, `AsyncValidatorInSyncBindingError`) refuse to guess — no fallback, no ambient lookup, ever. Boundary errors (`ExposureError`, `StaleBakeError`) are the runtime halves of guarantees that bake starts at build time. Live errors (`InvalidLiveValueError`, `SourceUnavailableError`, `CoastBudgetExceededError`, `NoValidValueError`) keep current truth honest: invalid throws exactly where the tessera is used, unavailable serves only inside a declared staleness budget and blocks only inside a `readTimeoutMs` wait deadline (bounded retry then fail-fast at boot), coasting itself has a signed budget, and never-valid is named for what it is. The variants, write, and coherence errors (`CoherenceGroupSourceError` at bind, `CoherenceError` at the pin) extend the same contract to conditional config, writable sources, and cross-key generation coherence. In every case: the key, the layer, the next step — in the first line.
+Bind-time errors (`MissingConfigError`, `AsyncValidatorInSyncBindingError`) fail the boot, loudly and completely. Read-time errors (`UnboundTesseraError`, `DescriptorMismatchError`, `NotInScopeError`, `AsyncValidatorInSyncBindingError`) refuse to guess — no fallback, no ambient lookup, ever. Boundary errors (`ExposureError`, `StaleBakeError`) are the runtime halves of guarantees that bake starts at build time — `StaleBakeError` in development builds only; in production, `bake --check` carries that guarantee alone. Live errors (`InvalidLiveValueError`, `SourceUnavailableError`, `CoastBudgetExceededError`, `NoValidValueError`) keep current truth honest: invalid throws exactly where the tessera is used, unavailable serves only inside a declared staleness budget and blocks only inside a `readTimeoutMs` wait deadline (bounded retry then fail-fast at boot), coasting itself has a signed budget, and never-valid is named for what it is. The variants, write, and coherence errors (`CoherenceGroupSourceError` at bind, `CoherenceError` at the pin) extend the same contract to conditional config, writable sources, and cross-key generation coherence. In every case: the key, the layer, the next step — in the first line.
