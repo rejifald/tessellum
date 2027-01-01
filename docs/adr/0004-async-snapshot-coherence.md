@@ -47,8 +47,9 @@ writers" CAS-retry loop re-pins with `snapshot()` to get a fresh version after a
 every retry re-conflicts — no progress. And the loop reads `snap.explain(rateLimit).version`,
 a field `Provenance` never defined.
 
-A spike (`scratchpad/snapshot_coherence_spike.mjs`, Node, no deps, deterministic manual
-clock) modeled the async cache + snapshot logic and confirmed all of it empirically:
+A spike (Node, no deps, deterministic manual clock, never committed; its results are now checked
+by [`snapshot-coherence.test.ts`](../../src/spikes/snapshot-coherence/snapshot-coherence.test.ts))
+modeled the async cache + snapshot logic and confirmed all of it empirically:
 out-of-phase related keys **tear** under expired-keys-only; re-reading them as one cut is
 **coherent** (and cost one round trip when they fit one batch); the CAS loop **gives up
 after 3 attempts** as written and **converges in 2** once a conflict forces an authoritative

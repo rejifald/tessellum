@@ -141,10 +141,11 @@ footguns statically without taxing the ordinary coercing read.
 - Proxy trap overhead per property access — negligible for construction-time reads; avoid
   reading a secret in a hot loop.
 - The exposure→brand conditional typing, and `Secret<T>`-assignable-to-`T`, are TypeScript
-  claims — **validated** by a standalone `tsc --strict` type-spike (#18); to be re-committed as
-  an enforced `*.test-d.ts` alongside the real types. (The spike also flagged that a bare
-  `Tessera` in a *constraint* position defaults to `snapshot` and must be written
-  `Tessera<any, any>`.)
+  claims — **validated** by a standalone `tsc --strict` type-spike (#18), committed as
+  [`src/spikes/type-views.test-d.ts`](../../src/spikes/type-views.test-d.ts), a model that
+  `pnpm typecheck` compiles; the real types still need their own `*.test-d.ts`. (In that model
+  freshness defaults to `"snapshot" | "live"`, so a bare `Tessera` in a *constraint* position
+  accepts every tessera.)
 
 **Implementation notes**
 
