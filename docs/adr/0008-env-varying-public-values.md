@@ -135,6 +135,16 @@ This is the decisive property: **the production browser bundle never needs `tess
 any Node import.** The value is already on the page; reading it is synchronous; wiring it is the
 same `literal()` combinator tests use, through the universal core entry.
 
+> **Amendment (2027-01-02): this is the one use of a real descriptor in a production
+> browser bundle.** The project author chose this on 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepts the
+> amendment by merging the pull request that adds this note.
+>
+> The recipe here and in D3 puts `apiBase` and its validator into the client bundle. Code that
+> reads baked values still imports handles only
+> ([ADR 0003](./0003-client-read-api-and-bake-staleness.md), decision 1). The client-graph lint
+> exempts the file that declares the document's descriptors, by name; the note there has the
+> details.
+
 Four properties are normative:
 
 1. **Values still validate.** The injected value runs the tessera's schema at bind — one
@@ -165,10 +175,24 @@ When nothing can inject before boot — a purely static SPA with no serving laye
 to **fetch** `/config.json` at boot through an async provider entry and pin:
 
 ```ts
-import { provider } from "tessellum";
+import { chain, provider } from "tessellum";
 import { bind } from "tessellum/async"; // the async door — needed ONLY on this fallback path
-const cfg = await bind({ apiBase: provider(apiBase, runtimeConfigProvider) }).snapshot();
+const cfg = await bind({
+  apiBase: chain(apiBase, provider(runtimeConfigProvider, "API_BASE_URL")),
+}).snapshot();
 ```
+
+> **Amendment (2027-01-02): the example uses `chain()`.** The project author chose this on
+> 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 8), and accepts the
+> amendment by merging the pull request that adds this note.
+>
+> It read `provider(apiBase, runtimeConfigProvider)`. `provider(tessera, …)` patches a provider ref
+> that the tessera declares, and `apiBase` declares only `{ env: "API_BASE_URL" }`, so that call is
+> `UnknownWiringError` ([`principles.md`](../../principles.md) §3, "A rename that silently replaces
+> is an outage deferred"). `chain()` is the one spelling that replaces the declared refs. The
+> descriptor, and so its identity, stays as it is: fetching the value is the deployment's choice.
+> Rejected: declaring a provider ref as well, which changes the identity for every consumer, and
+> letting `provider()` add an undeclared ref, which relaxes that rule.
 
 Same four properties as D2 (the secret guard here is `ExposureError`, since a browser provider is
 a source the browser entry does not supply for secrets). This is the **one** path that requires

@@ -163,7 +163,7 @@ Wiring is per entry, so one binding mixes transports freely. A tessera that shou
 
 ```ts
 import { chain } from "tessellum";
-import { env } from "tessellum/async"; // node combinators are re-exported here
+import { env } from "tessellum/async"; // every combinator is re-exported here
 
 bind({
   rateLimit: provider(rateLimit, pgProvider),

@@ -12,14 +12,19 @@ description: The complete provisional API surface — entries, the descriptor, b
 ## Entry points
 
 ```ts
-import { tessera, defineTesserae, refresh, identityOf, keepLastGood, isSecret } from "tessellum";
+import { tessera, defineTesserae, refresh, identityOf, keepLastGood, useDefault, isSecret } from "tessellum";
 import { literal, chain, provider } from "tessellum";         // universal wiring combinators (pure data)
-import type { Tessera, Secret, Snapshot, LiveBinding, AsyncBinding, Scope, ConfigOf } from "tessellum";
+import { variants, when, rule, inherit } from "tessellum";    // relations: conditional config, inheritance
+import { MissingConfigError, NotInScopeError /* … */ } from "tessellum"; // and every other class in the Error taxonomy
+import type { Json, Tessera, Secret, Snapshot, LiveBinding, AsyncBinding, Scope, ConfigOf } from "tessellum";
 
 // pick ONE bind per entrypoint — the entry point is what grants capability:
 import { bind, env, file } from "tessellum/node";     // natural defaults = process.env + fs
-// import { bind } from "tessellum/workers";          // per-request bag REQUIRED at opts: bind(entries, { env })
-// import { bind } from "tessellum/async";            // async-capable (providers); re-exports node combinators
+// import { bind, env } from "tessellum/workers";     // per-request bag REQUIRED at opts: bind(entries, { env: bag });
+//                                                    //   the exported env is the combinator, not the bag
+// import { bind } from "tessellum/async";            // async-capable (providers); re-exports every wiring
+//                                                    //   combinator: env, file, literal, chain, provider
+// import type { AsyncProvider, SecretProvider } from "tessellum/async";
 // import { bind } from "tessellum";                  // core: no natural defaults — literal() entries only
 
 // tests: a dedicated entry point of pre-certified doubles (see Testing):
@@ -29,9 +34,11 @@ import { secretLiteral, fakeProvider, fakeSecretProvider, manualClock, verifyPro
 The core entry (`"tessellum"`) is universal — it runs in browsers, Workers, Node, Deno, and
 Bun, and it ships **no source resolvers**: core `bind` supplies no natural defaults (a
 bare `env`/`file` ref under it is `NoWiringError`; only `literal()` entries resolve).
-`env`/`file` live in `tessellum/node`, which imports `node:process`/`node:fs` so bundling it
-for a browser fails at build. Capability is granted only by the bind entry point — never
-by wiring data, which is pure JSON-representable description.
+The resolvers for `env` and `file` live in `tessellum/node`, which imports
+`node:process`/`node:fs` so bundling it for a browser fails at build. The `env` and `file`
+combinators are pure data, so other entries can export them too: `tessellum/workers` exports
+`env`, and `tessellum/async` re-exports both. Capability is granted only by the bind entry
+point — never by wiring data, which is pure JSON-representable description.
 
 ## `tessera(config)` — the descriptor
 
@@ -208,10 +215,12 @@ interface LiveBinding {
   pick(tesserae): Scope;           // pick() pins — a Scope is always a consistent cut
 }
 
-async function refresh(b: LiveBinding | Snapshot, opts?: { partial?: "keep-old" }): Promise<Snapshot>;
+async function refresh(b: LiveBinding | AsyncBinding | Snapshot,
+                       opts?: { partial?: "keep-old" }): Promise<Snapshot>;
 // Returns a NEW pinned snapshot; never mutates in place.
 // All-or-nothing on partial source failure ({ partial: "keep-old" } is the opt-in).
 // Concurrent refresh() calls on one binding are single-flight coalesced.
+// An AsyncBinding also has refresh() as a method, without the option.
 ```
 
 Live is only meaningful for **re-readable** sources — files and providers. A running
@@ -378,7 +387,9 @@ await cfg.refresh();      // re-reads discriminants + full active branch as one 
 ```
 
 `set()` takes the schema's **input** type — Standard Schema has no inverse, so parsed
-values can never round-trip. Expired reads block on a per-key single-flight re-read:
+values can never round-trip. It sends a version only when you pass `ifVersion`; without one
+the write is last-write-wins (`verify: "revert"` implies CAS, above). Expired reads block on
+a per-key single-flight re-read:
 `maxStalenessMs` is the honest *staleness* bound (how old a served value may be) and
 `readTimeoutMs` is the *wait* bound (default `maxStalenessMs`) — a blocking re-read that
 breaches it throws `SourceUnavailableError` rather than wait unbounded or serve a value past

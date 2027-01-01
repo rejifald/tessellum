@@ -266,6 +266,28 @@ Related settled points: mapping *functions* are dropped from the public source-t
 - **The manifest's constrained context** — resolved in **[ADR 0016](https://github.com/rejifald/tessellum/blob/main/docs/adr/0016-manifest-constrained-context.md)**: bake evaluates the bundled manifest in a confined child process, which catches mistakes and names the module. It is not a sandbox: a CI job without credentials is the boundary. The CLI moves to `tessellum-cli` and needs Node 22.13. The pages follow in [#50](https://github.com/rejifald/tessellum/issues/50).
 - **The leak scan** — resolved in **[ADR 0017](https://github.com/rejifald/tessellum/blob/main/docs/adr/0017-leak-scan.md)**: `bake --check` scans the built client, `tessellum scan <dir>` does it for a release that builds without baking, and the build fails on a random-looking string that no installed package contains. The pages follow in [#51](https://github.com/rejifald/tessellum/issues/51).
 - **The coverage report** — resolved in **[ADR 0018](https://github.com/rejifald/tessellum/blob/main/docs/adr/0018-reachability-coverage.md)**: narrowed to a note on client entries that the built client does not use. It never fails the check. The pages follow in [#52](https://github.com/rejifald/tessellum/issues/52).
+- **Eleven places where the pages disagreed** — resolved by author decision on 2027-01-01
+  ([#81](https://github.com/rejifald/tessellum/issues/81)):
+  1. `tessellum/testing` is an entry point of its own.
+  2. Importing a descriptor has no side effects anywhere. Client code that reads baked values
+     imports handles; a descriptor enters a production browser bundle only for ADR 0008's
+     runtime document, and the client-graph lint exempts that one file by name (amendments in
+     ADR 0003 and ADR 0008).
+  3. The baked module throws `NotInScopeError` for a secret, as for any tessera outside its target.
+  4. When `safe()` fails, the issues are at `result.error.issues`.
+  5. `refresh()` also accepts an `AsyncBinding`.
+  6. `set()` sends a version only when the caller passes `ifVersion`; `verify: "revert"`, which
+     implies compare-and-set, is the exception.
+  7. The reference describes `inherit()`; the tessera page links to it.
+  8. ADR 0008's fetch fallback wires with `chain()`, because its tessera declares no provider ref
+     (amendment in ADR 0008).
+  9. `tessellum` exports `variants()`, `when()`, `rule()`, `inherit()`, `useDefault()` and the error
+     classes.
+  10. `tessellum/async` re-exports every wiring combinator, `provider` included.
+  11. `tessellum/workers` exports the `env` combinator.
+
+  Items 3, 4 and 9 meet the error contract, which is still open (rows 45 and 46). Item 9 says where
+  a name is exported, not which release has it.
 - **Live-invalid default** — resolved by author decision: **current truth wins** (poisoned
   slots, `InvalidLiveValueError`, `safe`), with `keepLastGood(tessera, { maxCoastMs })` as
   the explicit bind-site opt-in. See [Freshness](/docs/concepts/freshness).

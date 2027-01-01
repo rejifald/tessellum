@@ -88,6 +88,22 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
    client entry") is what enforces handle-only imports — Option 1 is what makes that lint
    satisfiable.
 
+   > **Amendment (2027-01-02): the lint exempts one file, for ADR 0008's runtime document.**
+   > The project author chose this on 2027-01-01
+   > ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepts the amendment by
+   > merging the pull request that adds this note.
+   >
+   > "It never imports the real descriptor" holds for code that reads **baked** values. ADR 0008
+   > D2 and D3 bind a real descriptor in the browser, because a value that arrives at run time
+   > has to be validated there. As worded, the lint would fail that recipe whenever the
+   > descriptor lives in a `*.tesserae.ts` file. So the app keeps the document's descriptors in a
+   > file of their own and exempts that file by name. The exemption costs those descriptors'
+   > validator in the client bundle, and nothing else may live in the file.
+   >
+   > Importing a descriptor has no side effects in any runtime; what the lint guards is bundle
+   > size. How the lint learns which files are client code stays open
+   > ([ADR 0018](./0018-reachability-coverage.md) D9).
+
 2. **`StaleBakeError` is a build-time guarantee in prod, plus an automatic dev-mode runtime
    check.** `bake --check` in CI re-derives every artifact and fails on drift — that is the
    production guarantee. On top of it, the generated module carries a **dev-only** runtime
