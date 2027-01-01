@@ -1,7 +1,7 @@
 // Single-source the constitution (issue #25). The repo-root `principles.md` is the ONE source
 // of truth; this script generates `content/docs/principles.mdx` from it. It runs automatically
 // on `predev` / `prebuild` and at the front of `types:check`, and on demand via
-// `pnpm --filter site sync:principles`. The output carries a DO-NOT-EDIT banner: any hand edit
+// `pnpm --dir site sync:principles`. The output carries a DO-NOT-EDIT banner: any hand edit
 // is overwritten on the next build, so the site can no longer drift from the repo file.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -38,7 +38,7 @@ description: The project constitution — every hard constraint, every pitfall f
 
 const banner = `
 {/* GENERATED FILE — do not edit. Single source of truth: principles.md at the repo root.
-    Regenerate with \`pnpm --filter site sync:principles\` (runs automatically on dev/build, #25). */}
+    Regenerate with \`pnpm --dir site sync:principles\` (runs automatically on dev/build, #25). */}
 
 > **Canonical copy.** This page is generated from [\`principles.md\`](${BLOB}/principles.md) at the repo root — the single source of truth. Edits made directly here are overwritten on the next build.
 `;
