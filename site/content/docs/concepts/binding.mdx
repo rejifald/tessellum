@@ -161,7 +161,7 @@ read — the type will not let you.
 ```ts
 import { chain, provider } from "tessellum";
 import { bind, env } from "tessellum/async";     // async-capable bind; node combinators re-exported
-import { ssm } from "./providers/ssm";       // impl: { id: "aws-ssm", color: "async", read }
+import { ssm } from "./providers/ssm";       // impl: { id: "aws-ssm", color: "async", class: "secret", read }
 
 const binding = bind({
   db: dbUrl,                                  // bare — process.env
@@ -293,7 +293,8 @@ const sendgridKey = tessera({
 The *how* is supplied at the binding, per runtime, and the descriptor never changes:
 
 ```ts
-// Node server: wired via provider() — declared refs resolve in order (ssm, then process.env)
+// Node server: wired via provider() — declared refs resolve in order (ssm, then process.env);
+// ssm is a secret-class provider (class: "secret"), because sendgridKey is a secret
 import { bind, provider } from "tessellum/async";
 const cfg = await bind(provider(sendgridKey, ssm)).snapshot();
 
@@ -322,7 +323,7 @@ separate rebind option — and it never forks the tessera's identity, because wi
 deployment reality, not a contract change:
 
 ```ts
-import { bind, env, file } from "tessellum/node";
+import { bind, env, file } from "tessellum/async"; // the ssm link below is async
 import { chain, provider } from "tessellum";
 import { smtpUrl } from "@acme/mailer/tesserae";
 

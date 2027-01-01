@@ -355,6 +355,7 @@ interface AsyncBinding {
   health(): HealthReport;
 }
 
+// dbPassword is a secret, so pg declares holdsSecrets: true (PAIRING, above)
 const cfg = bind({ dbHost: provider(dbHost, pg), dbPassword: provider(dbPassword, pg), flags: provider(flags, pg) },
                  { maxStalenessMs: 5_000,
                    coherent: [[dbHost, dbPassword]] });   // async entries → AsyncBinding;

@@ -84,7 +84,7 @@ const cfg = await bind({
 cfg.unwrap(apiKey); // resolved once at the pin — every read after this is sync, forever
 ```
 
-An impl declares `{ id: "ssm", color: "async", read }` — the `id` is what the lockfile records (anonymous impls are a bind-time error on bake-covered targets), and an untyped `color` is a compile error.
+An impl declares `{ id: "ssm", color: "async", class: "secret", read }` — `class: "secret"` because it serves the secret `apiKey`, the `id` is what the lockfile records (anonymous impls are a bind-time error on bake-covered targets), and an untyped `color` is a compile error.
 
 The async boundary is enforced, not advisory — and it lives in the types. One async link colors the whole binding an `AsyncBinding`, so an async source cannot sneak into the sync door:
 
