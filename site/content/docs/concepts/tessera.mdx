@@ -18,7 +18,7 @@ export const dbUrl = tessera({
   exposure: "secret",
   sources: [{ env: "DATABASE_URL" }],
 });
-// dbUrl : Tessera<string>
+// dbUrl : Tessera<Secret<string>> — the secret brand rides in the type
 ```
 
 `tessera()` returns a frozen descriptor — plain data with a structural `$tessera` brand. Everything else in the library (binding, baking, testing, identity) is defined in terms of this one shape.
@@ -27,7 +27,7 @@ export const dbUrl = tessera({
 
 **`key`** — the canonical name of the value. It names the *value*, not the source: the same key can resolve from an env var in production, a file in Kubernetes, and a literal in tests. `key` is an identity field.
 
-**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen in dev mode).
+**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` (`Tessera<Secret<string>>` when `exposure` is secret, the default) and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen in dev mode).
 
 **`doc`** — human documentation. Purely cosmetic: it never affects identity or resolution. Bake surfaces it in the generated `.env.example` and `CONFIG.md`, so a well-written `doc` is the onboarding experience for whoever deploys your app.
 
@@ -87,6 +87,14 @@ The flip side: since the tessera holds no value, reading one requires a binding,
 ```ts
 import { tessera } from "tessellum";
 import { bind } from "tessellum/node";
+import { z } from "zod";
+
+const poolSize = tessera({
+  key: "DB_POOL_SIZE",
+  schema: z.coerce.number().int().min(1).max(100),
+  exposure: "public",
+  default: 10,
+});
 
 const cfg = bind([poolSize]);
 
@@ -152,7 +160,7 @@ const region = tessera({ key: "AWS_REGION", exposure: "public" });
 
 ## Identity fields vs cosmetic fields
 
-Two tesserae are the same tessera when their *identity subset* matches: `key`, `exposure`, `sources` (order-significant), `default` (presence and value), and the schema identity when available. Everything else — `doc`, examples, deprecation notes, and any unknown fields — is cosmetic and excluded.
+Two tesserae are the same tessera when their *identity subset* matches: `key`, `exposure`, `sources` (order-significant), `default` (presence and value), `freshness`, and the schema identity when available. Everything else — `doc`, examples, deprecation notes, and any unknown fields — is cosmetic and excluded.
 
 ```ts
 import { identityOf } from "tessellum";
@@ -176,7 +184,7 @@ export const dbTesserae = defineTesserae([dbUrl, poolSize]);
 
 ```ts
 const db = cfg.pick(dbTesserae);
-// Scope<{ DATABASE_URL: string; DB_POOL_SIZE: number }>
+// Scope<{ DATABASE_URL: Secret<string>; DB_POOL_SIZE: number }>
 ```
 
 Declare groups near their call sites — one group per subsystem or per consuming function. Libraries export their own groups (`mailerTesserae`) and type their APIs against the matching `Scope`; the app binds once at its composition root and narrows with `pick()`.

@@ -1,17 +1,17 @@
 ---
 title: Browser and SPAs
-description: Client code consumes config exclusively through the bake-generated module — public literal values and a zero-dependency shim, with no structural path for secrets to reach a bundle.
+description: Client code consumes build-constant config exclusively through the bake-generated module — public literal values and a zero-dependency shim, with no structural path for secrets to reach a bundle.
 ---
 
 ## The rule
 
-In the browser, config arrives exactly one way — the module `tessellum bake` generates:
+In the browser, build-constant config arrives exactly one way — the module `tessellum bake` generates:
 
 ```ts
 import { config } from "./config.baked";
 ```
 
-That is the entire client-side surface. There is no runtime `bind()` path for secrets, no `VITE_`-prefix convention, no `import.meta.env` reads, no ambient global. The generated module contains public literal values plus a small inlined shim; it imports nothing at runtime, so a baked SPA carries **zero runtime dependency** on the library.
+That is the entire client-side surface for baked values; a public value that must vary per environment without a rebuild has [one sanctioned alternative](#build-once-promote-many). There is no runtime `bind()` path for secrets, no `VITE_`-prefix convention, no `import.meta.env` reads, no ambient global. The generated module contains public literal values plus a small inlined shim; it imports nothing at runtime, so a baked SPA carries **zero runtime dependency** on the library.
 
 The rest of this page walks a Vite SPA through the pipeline, then covers the three failure modes you should see once each on purpose: skipping bake, listing a secret in the client target, and upgrading a dependency after baking.
 
