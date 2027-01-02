@@ -27,7 +27,7 @@ export const dbUrl = tessera({
 
 **`key`** — the canonical name of the value. It names the *value*, not the source: the same key can resolve from an env var in production, a file in Kubernetes, and a literal in tests. `key` is an identity field.
 
-**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen in dev mode).
+**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` (`Tessera<Secret<string>>` when `exposure` is secret, the default) and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen when the bind sets `dev: true`, documented as frozen otherwise).
 
 **`doc`** — human documentation. Purely cosmetic: it never affects identity or resolution. Bake surfaces it in the generated `.env.example` and `CONFIG.md`, so a well-written `doc` is the onboarding experience for whoever deploys your app.
 

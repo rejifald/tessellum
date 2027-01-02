@@ -349,7 +349,7 @@ function checkPresence() {
     .map(([key, effectiveName]) => ({ key, effectiveName, status: "missing" }));
   if (entries.length === 0) return;
   const names = entries.map((e) => `${e.effectiveName} (declared ${e.key})`).join(", ");
-  throw configError(`Missing required configuration: ${names}.`, {
+  throw configError(`Missing required configuration (tessellum server module): ${names}.`, {
     code: "MissingConfigError",
     layer: "bind",
     entries,
@@ -424,9 +424,11 @@ others, so bake has one emitter. `bake --check` reports the same code from the c
 
 The server module's error gains the brand, `code`, `layer`, `fix` and `entries`. Its `name` is what
 ADR 0010 D2 fixed. The three normative properties hold (:120-128): it is schema-free, it imports
-nothing, and access stays computed. Two things in the excerpt (:108-118) change: the array of names
-becomes a map from declared key to effective name, because an entry has both, and the plain `Error`
-becomes the inlined constructor.
+nothing, and access stays computed. Three things in the excerpt (:108-118) change: the array of names
+becomes a map from declared key to effective name, because an entry has both, the plain `Error`
+becomes the inlined constructor, and the message carries the fixed marker `(tessellum server module)`.
+The leak scan looks for that marker in the built client
+([ADR 0017](./0017-leak-scan.md) D10, Accepted), so the message has it under either option below.
 
 | Option | |
 | --- | --- |
