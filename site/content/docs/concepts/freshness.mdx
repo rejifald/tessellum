@@ -28,7 +28,7 @@ This is a stance, not a limitation: **if it can change while the process runs, i
 
 > **A running process's OS environment never changes.** The env block is copied into the process at spawn; nothing on Node can mutate it from outside afterwards. On Kubernetes, editing a Deployment's env vars rolls new pods — your "updated" env var arrives as a *new process*, never inside the old one. Any library that offers "live env config" on Node is reading a cache of its own making, not the environment.
 
-So `freshness: "live"` on an env source emits a dev-mode warning and behaves as a snapshot. Live is only meaningful for sources that can actually be re-read:
+So `freshness: "live"` on an env source emits a warning when the bind sets `dev: true`, and behaves as a snapshot. Live is only meaningful for sources that can actually be re-read:
 
 - **Files.** Kubernetes ConfigMaps mounted as volumes update in place — kubelet swaps a `..data` symlink atomically, so a re-read sees the new content. (Caveat: `subPath` mounts never update. If your mount uses `subPath`, live reads will faithfully re-read a file that never changes.)
 - **Providers** (SSM, Vault-shaped functions) — an expired key is re-read at the next read or pin; `refresh()` re-resolves on demand.
@@ -262,7 +262,7 @@ Since core never schedules anything, *you* decide the cadence: refresh on a depl
 
 ## Workers: env is fixed per deployment
 
-On Cloudflare Workers, the env bag is part of the deployment. It never changes for a running deployment — updating a binding or secret rolls a new deployment, and isolates see the new env from birth. `freshness: "live"` on a Workers env source is therefore a no-op with a dev-mode warning:
+On Cloudflare Workers, the env bag is part of the deployment. It never changes for a running deployment — updating a binding or secret rolls a new deployment, and isolates see the new env from birth. `freshness: "live"` on a Workers env source is therefore a no-op, with a warning when the bind sets `dev: true`:
 
 ```ts
 import { bind } from "tessellum/workers";
@@ -271,7 +271,7 @@ export default {
   async fetch(request: Request, env: Env) {
     const cfg = bind([upstreamUrl, rateLimit], { env });
     // Any freshness:"live" tessera here degrades to snapshot semantics
-    // (dev-mode warning): workerd env is immutable per deployment.
+    // (a warning under `dev: true`): workerd env is immutable per deployment.
     return handle(request, cfg);
   },
 };
@@ -281,8 +281,8 @@ export default {
 
 | Source | Can be live? | Why / how |
 | --- | --- | --- |
-| `env` on Node | No — physics | OS env of a running process never changes; k8s env edits restart the pod. Dev warning, snapshot semantics. |
-| `env` on Workers | No — platform | Env bag is fixed per deployment. Dev warning, snapshot semantics. |
+| `env` on Node | No — physics | OS env of a running process never changes; k8s env edits restart the pod. Warning under `dev: true`, snapshot semantics. |
+| `env` on Workers | No — platform | Env bag is fixed per deployment. Warning under `dev: true`, snapshot semantics. |
 | `file` | Yes — poll-on-read | k8s ConfigMap volume mounts update via `..data` symlink swap; `subPath` mounts never update. |
 | `provider` | Yes — poll-on-read | Expired keys are re-read at the next read or pin; `refresh(live)` re-resolves on demand; core adds single-flight and all-or-nothing. |
 

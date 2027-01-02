@@ -27,7 +27,7 @@ export const dbUrl = tessera({
 
 **`key`** — the canonical name of the value. It names the *value*, not the source: the same key can resolve from an env var in production, a file in Kubernetes, and a literal in tests. `key` is an identity field.
 
-**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` (`Tessera<Secret<string>>` when `exposure` is secret, the default) and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen in dev mode).
+**`schema`** — a BYO [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype, …). Optional; without one the tessera is `Tessera<string>` (`Tessera<Secret<string>>` when `exposure` is secret, the default) and the raw value passes through unvalidated. The tessera's type parameter is inferred from the schema's *output*, so coercing schemas give you real types (see below). Validators must be pure, and validated outputs are contractually immutable (deep-frozen when the bind sets `dev: true`, documented as frozen otherwise).
 
 **`doc`** — human documentation. Purely cosmetic: it never affects identity or resolution. Bake surfaces it in the generated `.env.example` and `CONFIG.md`, so a well-written `doc` is the onboarding experience for whoever deploys your app.
 
@@ -62,7 +62,7 @@ bind([retries]);
 
 Both the *presence* and the *value* of `default` are identity fields — a tessera with a default is a different contract than one without.
 
-**`freshness`** — `"snapshot"` (default) or `"live"`. Snapshot means the value is resolved once at bind and pinned. Live is only meaningful for sources that can actually be re-read: files and providers. It is physics, not policy: a running Node process's OS environment never changes, so a live tessera whose only source is `env` earns a dev-mode warning, and on Cloudflare Workers — where env is fixed per deployment — live is a no-op with the same warning. If a value can change while the process runs, it's state, not config; declared live re-readable sources are the one carve-out. `freshness` is an identity field — a live tessera and a snapshot twin are different tesserae, which is what lets `variants()` require snapshot-only discriminants.
+**`freshness`** — `"snapshot"` (default) or `"live"`. Snapshot means the value is resolved once at bind and pinned. Live is only meaningful for sources that can actually be re-read: files and providers. It is physics, not policy: a running Node process's OS environment never changes, so a live tessera whose only source is `env` earns a warning when the bind sets `dev: true`, and on Cloudflare Workers — where env is fixed per deployment — live is a no-op with the same warning. If a value can change while the process runs, it's state, not config; declared live re-readable sources are the one carve-out. `freshness` is an identity field — a live tessera and a snapshot twin are different tesserae, which is what lets `variants()` require snapshot-only discriminants.
 
 **`version`** — an optional schema-identity discriminator. Validators are functions and functions don't hash; when the schema vendor provides a fingerprint it is used automatically, and `version` is the explicit fallback: bump it when the schema's meaning changes so the tessera's content address changes with it.
 

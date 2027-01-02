@@ -183,7 +183,7 @@ The same shape of rule applies to validators: async-ness can be input-dependent,
 
 ## The Snapshot API
 
-A `Snapshot` is always pinned and immutable — it is the only type cross-package APIs accept. Validated outputs are contractually immutable too (deep-frozen in dev mode), so nothing downstream can mutate a config value another module already read.
+A `Snapshot` is always pinned and immutable — it is the only type cross-package APIs accept. Validated outputs are contractually immutable too (deep-frozen when the bind sets `dev: true`, documented as frozen otherwise), so nothing downstream should mutate a config value another module already read.
 
 ```ts
 cfg.unwrap(dbUrl);    // Secret<string> — throws the named errors above on failure
@@ -383,7 +383,8 @@ the wiring digest covers them: a composition root whose wiring diverges from the
 committed lockfile fails closed on client-covered targets (`WiringSkewError`). That check
 is **always on** for client-covered targets and cannot be disabled — it keys off bake
 coverage, never `NODE_ENV`. Server targets **opt in** with `bind(entries, { attest: true })`,
-and a bake-covered server bound without it gets a dev-mode warning; the honest consequence is
+and a bake-covered server bound without it gets a warning when the bind sets `dev: true` (an
+explicit option too, default `false`); the honest consequence is
 that manifest-invisible wiring on a server is possible by default, which is what
 `tessellum bake --check` in CI exists to catch
 ([ADR 0009](https://github.com/rejifald/tessellum/blob/main/docs/adr/0009-attestation-strictness.md)).

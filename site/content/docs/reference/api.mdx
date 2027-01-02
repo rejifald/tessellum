@@ -149,6 +149,12 @@ interface BindOptions {
                                  //   SERVER targets only: on CLIENT-covered targets the check is
                                  //   mandatory, always on, and NOT disableable by this flag.
                                  //   An explicit flag — never NODE_ENV sniffing (ADR 0009).
+  dev?: boolean;                 // this is a dev bind. Default false. bind's ONLY dev switch: it never
+                                 //   reads NODE_ENV (ADR 0009). true turns on the dev-mode warnings
+                                 //   and the deep freeze of validated outputs, and is what allows
+                                 //   debugUnsafeErrors — refused without it. Leave it off and you get no
+                                 //   warning and no freeze, silently. Never relaxes the attest check.
+                                 //   A bind-site policy option, never a descriptor field → NOT in identity.
 }
 ```
 
@@ -216,8 +222,8 @@ async function refresh(b: LiveBinding | Snapshot, opts?: { partial?: "keep-old" 
 
 Live is only meaningful for **re-readable** sources — files and providers. A running
 process's OS environment never changes, so `freshness: "live"` over an `{ env }` source
-draws a dev-mode warning (and on workerd, where env is fixed per deployment, live is a
-no-op).
+draws a warning when the bind sets `dev: true` (and on workerd, where env is fixed per
+deployment, live is a no-op).
 
 **When a live re-read turns invalid, current truth wins** (no inherited values): the tessera
 becomes *poisoned* — `snapshot()` never throws wholesale (the bad tessera occupies an error
