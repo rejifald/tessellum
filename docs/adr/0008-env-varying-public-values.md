@@ -136,8 +136,8 @@ any Node import.** The value is already on the page; reading it is synchronous; 
 same `literal()` combinator tests use, through the universal core entry.
 
 > **Amendment (2027-01-02): this is the one use of a real descriptor in a production
-> browser bundle.** The project author chose this on 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepts the
-> amendment by merging the pull request that adds this note.
+> browser bundle.** The project author chose this on 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepted the
+> amendment on 2027-01-02, in [#91](https://github.com/rejifald/tessellum/pull/91).
 >
 > The recipe here and in D3 puts `apiBase` and its validator into the client bundle. Code that
 > reads baked values still imports handles only
@@ -183,8 +183,8 @@ const cfg = await bind({
 ```
 
 > **Amendment (2027-01-02): the example uses `chain()`.** The project author chose this on
-> 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 8), and accepts the
-> amendment by merging the pull request that adds this note.
+> 2027-01-01 ([#81](https://github.com/rejifald/tessellum/issues/81), item 8), and accepted the
+> amendment on 2027-01-02, in [#91](https://github.com/rejifald/tessellum/pull/91).
 >
 > It read `provider(apiBase, runtimeConfigProvider)`. `provider(tessera, …)` patches a provider ref
 > that the tessera declares, and `apiBase` declares only `{ env: "API_BASE_URL" }`, so that call is

@@ -90,8 +90,8 @@ schema. You cannot have both a runtime staleness net *and* a schema-free client 
 
    > **Amendment (2027-01-02): the lint exempts one file, for ADR 0008's runtime document.**
    > The project author chose this on 2027-01-01
-   > ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepts the amendment by
-   > merging the pull request that adds this note.
+   > ([#81](https://github.com/rejifald/tessellum/issues/81), item 2), and accepted the amendment on
+   > 2027-01-02, in [#91](https://github.com/rejifald/tessellum/pull/91).
    >
    > "It never imports the real descriptor" holds for code that reads **baked** values. ADR 0008
    > D2 and D3 bind a real descriptor in the browser, because a value that arrives at run time
