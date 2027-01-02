@@ -24,6 +24,9 @@ Edit the ConfigMap and nothing happens to a running pod. A process's OS environm
 That's why declaring it is a mistake the library points out:
 
 ```ts
+import { tessera } from "tessellum";
+import { z } from "zod";
+
 const logLevel = tessera({
   key: "LOG_LEVEL",
   schema: z.enum(["debug", "info", "warn", "error"]),

@@ -38,7 +38,7 @@ export const dbUrl = tessera({
   doc: "Primary Postgres connection string",
   // exposure defaults to "secret" — fail closed
 });
-// → Tessera<string>  (frozen descriptor, zero I/O)
+// → Tessera<Secret<string>>  (frozen descriptor, zero I/O)
 
 export const poolSize = tessera({
   key: "DB_POOL_SIZE",
@@ -56,7 +56,7 @@ const cfg = bind({ db: env(dbUrl, "PLATFORM_PG_URL"), pool: poolSize });
 // → Snapshot  (pinned, immutable; LiveBinding only if a bound tessera is live)
 
 cfg.unwrap(dbUrl);
-// → "postgres://localhost:5432/mydb"  (T, the validated string)
+// → "postgres://localhost:5432/mydb"  (Secret<string> — usable anywhere a string is)
 
 cfg.safe(poolSize);
 // → { ok: true, value: 10 }  or  { ok: false, error: ConfigReadError }
@@ -70,13 +70,14 @@ const cfg = bind(dbUrl, { env }); // inside fetch(req, env) — the bag is requi
 // → Snapshot  (single-read pin for this request)
 
 cfg.unwrap(dbUrl);
-// → "postgres://prod:5432/app"  (string)
+// → "postgres://prod:5432/app"  (Secret<string>)
 ```
 
 ```ts
 // Tests — literal values, zero process.env mutation
-import { bind, literal } from "tessellum";
-const cfg = bind({ db: literal(dbUrl, "postgres://localhost:5432/test") });
+import { bind } from "tessellum";
+import { secretLiteral } from "tessellum/testing"; // literal() on a secret is SecretLiteralError
+const cfg = bind({ db: secretLiteral(dbUrl, "postgres://localhost:5432/test") });
 // → Snapshot
 
 cfg.unwrap(dbUrl);
@@ -103,14 +104,14 @@ config.unwrap(poolSize);
 | `Snapshot.unwrap(k)` | `T` — the validated value; throws `UnboundTesseraError` if not in binding |
 | `Snapshot.safe(k)` | `{ ok: true; value: T } \| { ok: false; error: ConfigReadError }` |
 | `Snapshot.pick(tesserae)` | `Scope<ConfigOf<T>>` — runtime-restricted scope |
-| `Snapshot.explain(k)` | `{ zerno: string; identity: string; resolved: { source; key }; value: string }` |
+| `Snapshot.explain(k)` | `{ tessera: string; identity: string; resolved: { source; key }; value: string }` |
 | `Snapshot.toJSON()` | `Json` — secrets redacted by construction |
 | `LiveBinding.unwrap(k)` | `T` — re-reads from source (throttled by `maxStalenessMs`) |
 | `LiveBinding.snapshot()` | `Snapshot` — pinned immutable view |
 | `LiveBinding.epoch(k)` | `number` — monotonic counter, bumps on each change |
 | `LiveBinding.health()` | `HealthReport` — per-tessera status + timestamps |
 | `refresh(binding, opts?)` | `Promise<Snapshot>` — new pinned snapshot; never mutates in place |
-| `identityOf(tessera)` | `string` — content-addressed identity (`"tessv1:xxh128:..."`) |
+| `identityOf(tessera)` | `string` — content-addressed identity (`"tesserav1:xxh128:..."`) |
 | `literal(entry, value)` | `WiredEntry` — input-typed, validation runs |
 | `env(tessera, name)` | `WiredEntry` — ref rename, patches the declared ref in place |
 | `chain(tessera, ...links)` | `WiredEntry` — first-present fallback chain |
@@ -135,13 +136,13 @@ Every feature passes all of them, or it doesn't ship. The load-bearing few — t
 - **Browser-first, runtime-universal core.** No Node APIs in the core entry; `process.env` and
   file sources live in subpath entries.
 - **Fail-closed exposure.** `secret` is the default; `public` is the explicit opt-in.
-- **Bake is the only client delivery channel** — it inlines public values as literals and
-  leaves secrets out of the client entirely. A secret's value is never resolved at build time;
+- **Bake is the only channel that inlines client config** — public values ship as literals and
+  secrets stay out of the client entirely. A secret's value is never resolved at build time;
   it's read at runtime, where the value lives.
 - **Identity by value, not by import.** A tessera's identity comes from its own definition —
-  name, validator, sources, exposure — not from where it's imported. Two packages can agree on
-  the same config contract without sharing a monolith, and a mismatch fails loudly instead of
-  drifting silently.
+  name, validator, sources, exposure, default, freshness — not from where it's imported. Two
+  packages can agree on the same config contract without sharing a monolith, and a mismatch
+  fails loudly instead of drifting silently.
 - **Config, not state.** If it can change while the process runs, it's state — reached by an
   explicit `live` tessera over a re-readable source, never by streaming or subscriptions.
 - **Honest claims.** Every guarantee states its boundary in the same breath — what the leak scan

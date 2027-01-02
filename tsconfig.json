@@ -19,5 +19,8 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // The spikes need Node's types. In this program those would make `process` and `Buffer`
+  // type-check in library source too, so the spikes have a tsconfig of their own.
+  "exclude": ["src/spikes"]
 }
