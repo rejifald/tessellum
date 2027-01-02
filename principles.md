@@ -553,7 +553,8 @@ Catalogued from adversarial review. Each entry: the failure, then the rule that 
   console-branch browser build would still carry smtp+sendgrid schema chains. *Rule:*
   split heavy branches into their own files; annotate constructors `/* @__PURE__ */`;
   baked clients are immune (shim only), enforced by the client-graph lint (no `*.tesserae.ts`
-  reachable from a client entry, except through `config.baked.dev.ts`).
+  reachable from a client entry, except through `config.baked.dev.ts` and the file exempted
+  by name for a runtime-injected document, ADR 0008).
 
 ## 4. Security model
 

@@ -17,7 +17,7 @@ Eleven named errors are detailed on this page; the variants and write errors get
 | `AsyncValidatorInSyncBindingError` | any validation site | a validator returned a thenable in a sync binding |
 | `UnboundTesseraError` | snapshot read | the tessera was never in the bound set |
 | `DescriptorMismatchError` | snapshot read | same key, different descriptor identity |
-| `NotInScopeError` | scope read | the tessera is not in the group passed to `pick()` |
+| `NotInScopeError` | scope read | the tessera is not in the group passed to `pick()`, or not in the client target of a baked module |
 | `ExposureError` | exposure boundary | a secret value was about to cross into a public context |
 | `InvalidLiveValueError` | live read | a live re-read turned invalid after a valid value — the tessera is poisoned |
 | `SourceUnavailableError` | live read | the source is unreachable and the staleness budget is spent |
@@ -143,7 +143,7 @@ Two properties keep `unify` safe. The hash is an index, not a security boundary 
 
 ## NotInScopeError
 
-**Layer: scope read.** `cfg.pick(group)` produces a `Scope` that is restricted at *runtime*, not just in types: reading any tessera outside the picked group throws, and the message names the pick site that created the scope.
+**Layer: scope read.** `cfg.pick(group)` produces a `Scope` that is restricted at *runtime*, not just in types: reading any tessera outside the picked group throws, and the message names the pick site that created the scope. The baked client module is such a scope too: it throws the same error for any tessera outside its client target, a secret included.
 
 ```ts
 const root = bind([...appTesserae, ...mailerTesserae]);

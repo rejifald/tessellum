@@ -11,7 +11,7 @@ This library has no ambient anything. Values exist only inside explicit bindings
 
 ## Literal snapshots with `literal()`
 
-`literal(entry, value)` wires a tessera to an input-typed literal value, and a `bind` whose entries are all literals produces a pinned, immutable `Snapshot`. Both come from the core `tessellum` entry — and core `bind` supplies no natural sources, so an all-literal binding *cannot* touch `process.env`, the filesystem, or anything else ambient. That is a structural guarantee, not a convention. There is no separate testing entry point, either: pinning a value in a test is the same `literal` combinator production wiring uses.
+`literal(entry, value)` wires a tessera to an input-typed literal value, and a `bind` whose entries are all literals produces a pinned, immutable `Snapshot`. Both come from the core `tessellum` entry — and core `bind` supplies no natural sources, so an all-literal binding *cannot* touch `process.env`, the filesystem, or anything else ambient. That is a structural guarantee, not a convention.
 
 Your app's descriptors are inert — zero I/O, zero validation at construction — so tests import the *real* tesserae and exercise the *real* schemas. No test-only duplicates to drift out of sync.
 
@@ -177,7 +177,7 @@ it("surfaces validation issues without throwing", async () => {
   const result = cfg.safe(timeoutMs);
 
   expect(result.ok).toBe(false);
-  if (!result.ok) expect(result.issues.length).toBeGreaterThan(0);
+  if (!result.ok) expect(result.error.issues.length).toBeGreaterThan(0);
 });
 ```
 
@@ -328,8 +328,8 @@ it("reads and writes a provider-backed tessera without a real database", async (
   await cfg.ready();                       // one batched read + validate, at boot
   expect(await cfg.unwrap(rateLimit)).toBe(100);
 
-  await cfg.set(rateLimit, "250");         // operator-plane, input-typed, write-through (CAS on the pinned version)
-  expect(store.writes.at(-1)).toMatchObject({ key: "RATE_LIMIT", raw: "250", ifVersion: "1" });
+  await cfg.set(rateLimit, "250");         // operator-plane, input-typed, write-through; no ifVersion passed, so last-write-wins
+  expect(store.writes.at(-1)).toMatchObject({ key: "RATE_LIMIT", raw: "250" });
 });
 
 it("surfaces a write conflict when the version moved under you", async () => {

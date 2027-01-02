@@ -7,14 +7,16 @@ description: Ship inert tessera descriptors with your package, type your API aga
 
 A library never knows where its configuration comes from. The app might read process env on Node, a per-request env bag on Cloudflare Workers, an all-literal binding in tests, or a baked module in the browser. So the division of labor is strict:
 
-- **You ship the contract**: inert `Tessera` descriptors — names, schemas, exposure, defaults, docs. Importing them costs nothing: `tessera()` performs zero I/O, zero validation, zero side effects, and the result is frozen.
+- **You ship the contract**: inert `Tessera` descriptors — names, schemas, exposure, defaults, docs. Importing them has no side effects: `tessera()` performs zero I/O, zero validation, zero side effects, and the result is frozen.
 - **The app ships the values**: it binds your tesserae at *its* composition root, owns the wiring, and hands your factory a narrowed `Scope`.
 
 There is no `provide()`, no global registry, no ambient fallback. Your API accepts a scope as an argument, and that is the entire integration surface.
 
 ## Ship your tesserae
 
-Export your descriptors from your package. Because construction is inert, this module is safe to import from anywhere — including browser bundles; the `tessellum` core entry supplies no natural sources by construction, so a bare env or file ref bound there is a `NoWiringError`, not a silent read.
+Export your descriptors from your package. Because construction is inert, importing this module has no side effects in any runtime; the `tessellum` core entry supplies no natural sources by construction, so a bare env or file ref bound there is a `NoWiringError`, not a silent read.
+
+No side effects is not the same as no bytes: in a browser bundle, the import brings your validator along. So client code that reads baked values imports the generated [handles](/docs/guides/browser#5-use-it), never this module. A descriptor belongs in a production browser bundle in one case only: the app binds it to validate the [runtime-injected public document](/docs/guides/browser#build-once-promote-many) (ADR 0008).
 
 ```ts
 // @acme/mailer — src/tesserae.ts

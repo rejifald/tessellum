@@ -183,6 +183,8 @@ Two membership conflicts are caught at bind time, not read time:
 When the condition is "this other tessera is set" rather than a mode switch, use `when(cond, members)`. The condition is plain JSON, so it round-trips:
 
 ```ts
+import { tessera, when } from "tessellum";
+
 const proxyUrl = tessera({ key: "OUTBOUND_PROXY_URL", exposure: "public", default: "" });
 
 export const proxyAuth = when({ tessera: proxyUrl, is: "set" }, {

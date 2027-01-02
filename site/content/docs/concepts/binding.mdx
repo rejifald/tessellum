@@ -5,7 +5,7 @@ description: Values exist only inside explicit bindings — per-entry wiring com
 
 ## Values exist only inside bindings
 
-A `Tessera<T>` is an inert descriptor. Importing it costs nothing, reads nothing, validates nothing. The value comes into existence in exactly one place: a **binding**, where you hand a set of entries — tesserae, bare or wired — to `bind()`.
+A `Tessera<T>` is an inert descriptor. Importing it has no side effects: it reads nothing and validates nothing. The value comes into existence in exactly one place: a **binding**, where you hand a set of entries — tesserae, bare or wired — to `bind()`.
 
 ```ts
 import { z } from "zod";
@@ -160,7 +160,7 @@ read — the type will not let you.
 
 ```ts
 import { chain, provider } from "tessellum";
-import { bind, env } from "tessellum/async";     // async-capable bind; node combinators re-exported
+import { bind, env } from "tessellum/async";     // async-capable bind; every combinator re-exported
 import { ssm } from "./providers/ssm";       // impl: { id: "aws-ssm", color: "async", class: "secret", read }
 
 const binding = bind({
@@ -311,9 +311,11 @@ const cfg = bind(secretLiteral(sendgridKey, "SG.test-key"));
 This split is also the browser-safety story, stated precisely: the universal `tessellum`
 entry ships no source *resolvers*, and core `bind` supplies no natural defaults — a bare
 `env`/`file` ref under core bind is `NoWiringError`, and `literal()` entries are the only
-thing that resolves. `env` and `file` live in `tessellum/node`, which imports `node:process`
-and `node:fs`, so bundling them for a browser fails at build rather than shimming to
-empty objects. Capability enters at the bind entry point — never through wiring data.
+thing that resolves. The `bind` that reads the process environment and files lives in
+`tessellum/node`, which imports `node:process` and `node:fs`, so bundling that entry for a
+browser fails at build rather than shimming to empty objects. The `env` and `file`
+combinators only name a ref: `tessellum/async` re-exports both, and `tessellum/workers`
+exports `env`. Capability enters at the bind entry point — never through wiring data.
 
 ## Wiring: deployment wiring, not contract
 

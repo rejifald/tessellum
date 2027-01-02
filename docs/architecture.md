@@ -81,7 +81,7 @@ A descriptor names its sources as data, and the implementations are injected at 
 | `tessellum` | `literal()` entries only; a bare `env` or `file` ref is `NoWiringError` ([entry points][entries]) |
 | `tessellum/node` | also `process.env` and files, through `node:process` and `node:fs` imported at module scope ([secrets][browser]) |
 | `tessellum/workers` | also the env bag, a required option of each bind ([entry points][entries]) |
-| `tessellum/async` | async providers, and `process.env` for a bare entry ([color][color]); it re-exports the Node combinators ([entry points][entries]) |
+| `tessellum/async` | async providers, and `process.env` for a bare entry ([color][color]); it re-exports every wiring combinator ([entry points][entries]) |
 
 **The guarantee is a property of the module graph.** P7 calls it structural, not a policy check
 ([P7][gates]): the code that can read an environment is not in the browser bundle
@@ -166,7 +166,7 @@ Main contradicts itself or is silent on these. This note does not pick an answer
   [#46](https://github.com/rejifald/tessellum/issues/46). Step 1 uses P20's name.
 - **The error base class:** [#45](https://github.com/rejifald/tessellum/issues/45). A draft for both
   error questions is [#68](https://github.com/rejifald/tessellum/issues/68).
-- **Whether a browser build can reach `tessellum/async`,** which re-exports the Node combinators:
+- **Whether a browser build can reach `tessellum/async`,** which re-exports `env` and `file`:
   [#56](https://github.com/rejifald/tessellum/issues/56).
 - **How a provider implementation reaches `bind`.** Wiring data holds "provider impl *ids*"
   ([P20][gates]), but the implementation is passed to `provider(tessera, impl, key?)`, and `bind`
